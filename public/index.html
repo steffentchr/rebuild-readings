@@ -217,6 +217,7 @@ function toggleMic(){
   setAsk(ASK);
   const code=err&&(err.code||err.message);
   if(code==='stopped'){setMic(false,'');return;}
+  if(code==='busy'){setMic(false,'Lots of people are talking right now. Tap to try again in a minute.');return;}
   setMic(false,'');
   dict=null;error=code==='not_granted'?'Microphone not allowed. Type a few sentences instead.':'Could not start the microphone. Type a few sentences instead, or reload to try again.';render();
  });
@@ -241,7 +242,7 @@ async function makeReading(){
   state={step:'reading',id:'me'};
  }catch(err){
   const c=err&&err.code;
-  error=c==='busy'?'Readings are busy right now. Wait a minute and try again.':'Something went wrong making your reading. Try again.';
+  error=c==='busy'?'Readings are busy right now. Wait a minute and try again.':c==='rate_limited'?'That is a lot of readings in a short time. Try again in a minute.':'Something went wrong making your reading. Try again.';
   state={step:'home',id:null};
  }
  busy=false;render();
@@ -271,7 +272,7 @@ render();
 function createDictation(){
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.AudioWorkletNode||!window.WebSocket)return null;
  const h={partial(){},final(){},state(){},notice(){}};
- let phase='idle',ws=null,ctx=null,stream=null,node=null,limited=false,finishStop=null;
+ let phase='idle',ws=null,ctx=null,stream=null,node=null,limited=false,refusal='',finishStop=null;
  let interimSeg=-1,interimText='',finalSeg=-1;
  const release=()=>{if(node)node.disconnect();if(stream)stream.getTracks().forEach(t=>t.stop());if(ctx)ctx.close().catch(()=>{});node=stream=ctx=null;};
  const idle=reason=>{if(phase==='idle')return;phase='idle';release();if(ws&&ws.readyState<2)ws.close();ws=null;
@@ -280,13 +281,13 @@ function createDictation(){
   if(m.type==='ready'){node.port.onmessage=e=>{if(ws&&ws.readyState===1&&phase==='listening')ws.send(e.data);};phase='listening';h.state({state:'listening'});ready();}
   else if(m.type==='interim'){if(m.seg>finalSeg){interimSeg=m.seg;interimText=m.text;h.partial(m.text);}}
   else if(m.type==='final'){finalSeg=m.seg;h.final(m.text);if(interimSeg>m.seg)h.partial(interimText);else interimText='';}
-  else if(m.type==='error'){if(m.code==='limit')limited=true;else h.notice(m.code);}
+  else if(m.type==='error'){if(m.code==='limit')limited=true;else if(phase==='starting')refusal=m.code;else h.notice(m.code);}
   else if(m.type==='done'){idle(limited?'limit':'stopped');}
  };
  return {
   onPartial(f){h.partial=f;},onFinal(f){h.final=f;},onState(f){h.state=f;},onNotice(f){h.notice=f;},
   async start(){
-   phase='starting';limited=false;interimSeg=-1;interimText='';finalSeg=-1;
+   phase='starting';limited=false;refusal='';interimSeg=-1;interimText='';finalSeg=-1;
    try{stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}});}
    catch(err){phase='idle';throw {code:err&&err.name==='NotAllowedError'?'not_granted':'failed'};}
    if(phase!=='starting'){release();throw {code:'stopped'};}
@@ -301,7 +302,7 @@ function createDictation(){
     ws=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/listen');
     ws.onopen=()=>ws.send(JSON.stringify({type:'start'}));
     ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch(err){return;}onMessage(m,resolve);};
-    ws.onclose=()=>{if(phase==='starting'){phase='idle';release();reject({code:'failed'});}else if(phase==='idle')reject({code:'stopped'});else idle('dropped');};
+    ws.onclose=()=>{if(phase==='starting'){phase='idle';release();reject({code:refusal||'failed'});}else if(phase==='idle')reject({code:'stopped'});else idle('dropped');};
    });
   },
   stop(){

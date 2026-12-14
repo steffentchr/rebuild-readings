@@ -186,3 +186,39 @@ test('a visitor who aborts an upload does not take the server down', async (t) =
   const res = await fetch(`${server.url}/health`);
   assert.equal(res.status, 200);
 });
+
+test('readings over the per-visitor limit get 429', async (t) => {
+  const infercom = new FakeInfercom();
+  infercom.readings.push(reading([]), reading([]), reading([]));
+  const server = await startServer(infercom, { readingsPerMinute: 2 });
+  t.after(server.close);
+  const asVisitor = (ip: string) =>
+    fetch(`${server.url}/reading`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': `203.0.113.9, ${ip}` },
+      body: JSON.stringify({ introduction: INTRODUCTION }),
+    });
+
+  assert.equal((await asVisitor('198.51.100.1')).status, 200);
+  assert.equal((await asVisitor('198.51.100.1')).status, 200);
+  const limited = await asVisitor('198.51.100.1');
+  assert.equal(limited.status, 429);
+  assert.deepEqual(await limited.json(), { error: 'rate_limited' });
+  assert.equal((await asVisitor('198.51.100.2')).status, 200);
+});
+
+test('reading logs hold counts and timings, never the introduction', async (t) => {
+  const infercom = new FakeInfercom();
+  infercom.readings.push(reading([{ name: 'Komoot', phrase: 'long walks', why: 'Routes.', echo: 'Routes' }]));
+  const server = await startServer(infercom);
+  t.after(server.close);
+
+  await postReading(server.url, { introduction: INTRODUCTION });
+
+  const lines = server.logs;
+  const done = lines.map((l) => JSON.parse(l)).find((l) => l.event === 'reading');
+  assert.equal(done?.status, 200);
+  assert.equal(done?.platforms, 1);
+  assert.equal(typeof done?.ms, 'number');
+  for (const line of lines) assert.ok(!/Aarhus|long walks|Routes/.test(line), `log line leaks text: ${line}`);
+});

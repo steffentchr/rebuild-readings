@@ -99,19 +99,22 @@ export const testDirectory: Platform[] = [
 ];
 
 export async function startServer(infercom: InfercomClient, overrides: Partial<Config> = {}, directory = testDirectory) {
-  const server = createServer({ config: { ...defaults, infercomApiKey: 'test', ...testConfig, ...overrides }, infercom, directory });
+  const logs: string[] = [];
+  const log = (event: string, fields: Record<string, unknown> = {}) => logs.push(JSON.stringify({ event, ...fields }));
+  const server = createServer({ config: { ...defaults, infercomApiKey: 'test', ...testConfig, ...overrides }, infercom, directory, log });
   server.listen(0);
   await once(server, 'listening');
   const { port } = server.address() as AddressInfo;
   return {
+    logs,
     port,
     url: `http://127.0.0.1:${port}`,
     close: () => new Promise<void>((r) => server.close(() => r())),
   };
 }
 
-export async function openSession(port: number) {
-  const ws = new WebSocket(`ws://127.0.0.1:${port}/listen`, { origin: `http://127.0.0.1:${port}` });
+export async function openSession(port: number, origin = `http://127.0.0.1:${port}`) {
+  const ws = new WebSocket(`ws://127.0.0.1:${port}/listen`, { origin });
   const messages: Message[] = [];
   const closed = new Promise<void>((r) => ws.on('close', () => r()));
   ws.on('message', (data) => messages.push(JSON.parse(String(data))));

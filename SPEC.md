@@ -200,17 +200,17 @@ server → client
   - the transcription model ID;
   - the Infercom request timeout for transcription, and a longer one for readings;
   - the reading model ID;
-  - the allowed origin;
+  - the allowed origin (the site's own origin by default);
   - the voice-activity threshold;
   - the pause length that closes a segment (around 600 ms);
   - the minimum voiced audio that counts as speech (around 200 ms). A shorter segment, such as a click, is dropped without being sent, because Whisper invents words for near-silence;
   - the maximum segment length (around 8 s);
   - the interim interval (2 s, to stay inside Infercom's rate limit; see Further Notes);
   - the maximum session length (around 60 s);
-  - the maximum number of concurrent sessions;
-  - reading requests per IP per minute.
+  - the maximum number of concurrent sessions (4);
+  - reading requests per IP per minute (5). The IP is the last entry of `X-Forwarded-For`, the one Railway's proxy adds.
 - There is no global cap on readings or voice minutes. Per-IP limits and the concurrent session limit are the only cost controls in this version.
-- The repository includes a Railway config file, so a new Railway service from the repository needs nothing beyond the environment variables.
+- There is no Railway config file. Railway no longer lets new services use `railway.json`, and its replacement must be applied with the Railway CLI. Railpack detects Node.js 24 from `.node-version` and starts the service with `npm start`. The owner sets the variables and the health check path `/health` in the dashboard, as the README describes.
 
 ### Privacy and safety
 
@@ -280,4 +280,4 @@ server → client
   Infercom's pricing page lists Whisper Large v3 at €0.11 per million input tokens, and gpt-oss-120b and Gemma 4 31B as EU sovereign models.
 - Interim transcription sends the open segment's audio more than once. If the cost or Infercom's rate limits become a problem, the first lever is a longer interim interval. The second is to drop interims and show only finals per pause.
 - The repository is public. It must not contain the Infercom key, any internal TwentyThree material, or anything from TwentyThree's systems.
-- The original page, its examples, the Rebuild logo and the prototype directory come from the prototype's author, who sent them to Steffen to turn into a working, shareable version. The README should credit the author and Rebuild.
+- The original page, its examples, the Rebuild logo and the prototype directory come from the prototype's author, who sent them to Steffen to turn into a working, shareable version. The owner decided the README carries no credit line.

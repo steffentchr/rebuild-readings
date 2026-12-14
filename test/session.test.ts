@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import WebSocket from 'ws';
 import { FakeInfercom, assertOrdered, fail, openSession, sleep, startServer, silence, tone } from './helpers.ts';
 
 test('one stretch of speech comes back as a final, then done, then the socket closes', async (t) => {
@@ -220,4 +221,72 @@ test('a click too short to be speech is never sent for transcription', async (t)
 
   assert.deepEqual(session.messages, [{ type: 'ready' }, { type: 'done', text: '' }]);
   assert.equal(infercom.calls.length, 0);
+});
+
+test('a connection from a foreign origin is refused', async (t) => {
+  const server = await startServer(new FakeInfercom());
+  t.after(server.close);
+
+  const ws = new WebSocket(`ws://127.0.0.1:${server.port}/listen`, { origin: 'https://elsewhere.example' });
+  const status = await new Promise<number | undefined>((resolve) => {
+    ws.on('unexpected-response', (_req, res) => resolve(res.statusCode));
+    ws.on('open', () => resolve(undefined));
+    ws.on('error', () => {});
+  });
+
+  assert.equal(status, 403);
+});
+
+test('a configured origin is the only one accepted', async (t) => {
+  const server = await startServer(new FakeInfercom(), { allowedOrigin: 'https://readings.example' });
+  t.after(server.close);
+
+  const session = await openSession(server.port, 'https://readings.example');
+  session.start();
+  await session.waitFor('ready');
+  session.stop();
+  await session.closed;
+});
+
+test('going over the concurrent session limit returns busy', async (t) => {
+  const server = await startServer(new FakeInfercom(), { maxSessions: 1 });
+  t.after(server.close);
+
+  const first = await openSession(server.port);
+  first.start();
+  await first.waitFor('ready');
+  const second = await openSession(server.port);
+  second.start();
+  await second.closed;
+
+  assert.deepEqual(second.messages.map((m) => [m.type, m.code]), [['error', 'busy']]);
+
+  first.stop();
+  await first.closed;
+  const third = await openSession(server.port);
+  third.start();
+  await third.waitFor('ready');
+  third.stop();
+  await third.closed;
+});
+
+test('session logs hold counts and timings, never what was said', async (t) => {
+  const infercom = new FakeInfercom();
+  const server = await startServer(infercom, { interimMs: 60_000 });
+  t.after(server.close);
+  const session = await openSession(server.port);
+
+  session.start();
+  await session.waitFor('ready');
+  await session.send(tone('alpha', 600), silence(400), tone('bravo', 600), silence(400));
+  session.stop();
+  await session.closed;
+  await sleep(20);
+
+  const lines = server.logs;
+  const end = lines.map((l) => JSON.parse(l)).find((l) => l.event === 'session_end');
+  assert.equal(end?.segments, 2);
+  assert.equal(typeof end?.durationMs, 'number');
+  assert.ok(lines.some((l) => JSON.parse(l).event === 'transcription' && typeof JSON.parse(l).ms === 'number'));
+  for (const line of lines) assert.ok(!/alpha|bravo/.test(line), `log line leaks text: ${line}`);
 });
