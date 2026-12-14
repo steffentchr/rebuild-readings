@@ -29,6 +29,7 @@ export function runSession(ws: WebSocket, config: Config, infercom: InfercomClie
   let newestInterim = { seg: -1, version: -1 };
   let interimVersion = 0;
   let language: string | undefined;
+  let languageDecided = false;
   let started = false;
   let stopping = false;
   let limitTimer: NodeJS.Timeout | undefined;
@@ -39,15 +40,18 @@ export function runSession(ws: WebSocket, config: Config, infercom: InfercomClie
 
   const error = (code: string) => send({ type: 'error', code, message: MESSAGES[code] });
 
-  // Whisper guesses the language per clip, and short clips guess badly, so the
-  // first final's language is pinned for the rest of the session.
+  // Whisper guesses the language for each request, and short segments guess badly,
+  // so the first final's language is pinned for the rest of the session.
   const transcribe = (audio: Int16Array) => infercom.transcribe(toWav(audio), language ? { language } : {});
 
   // A later segment's final can come back first; hold it so finals reach the browser in order.
   const flushFinals = () => {
     while (finals[finalsSent] !== undefined) {
       const result = finals[finalsSent]!;
-      if (!language && result.text) language = result.language;
+      if (!languageDecided && result.text) {
+        languageDecided = true;
+        language = result.language;
+      }
       send({ type: 'final', seg: finalsSent, text: result.text });
       finalsSent++;
     }

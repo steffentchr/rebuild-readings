@@ -9,7 +9,7 @@ const RATE = 16000;
 const FRAME_GAP_MS = 5;
 
 // Speech is a tone, and each pitch stands for one word, so the fake can say
-// which stretch of speech a clip holds without knowing how it was cut.
+// which stretch of speech a request holds without knowing how it was cut.
 export const WORDS = { alpha: 200, bravo: 400, charlie: 800 } as const;
 export type Word = keyof typeof WORDS;
 
@@ -98,9 +98,9 @@ export async function openSession(port: number) {
     // Paced, like a browser: a burst of frames would close segments before any interim could come back.
     async send(...audio: Int16Array[]) {
       const frame = RATE / 10;
-      for (const clip of audio) {
-        for (let i = 0; i < clip.length; i += frame) {
-          const part = clip.slice(i, i + frame);
+      for (const stretch of audio) {
+        for (let i = 0; i < stretch.length; i += frame) {
+          const part = stretch.slice(i, i + frame);
           ws.send(Buffer.from(part.buffer, part.byteOffset, part.byteLength));
           await sleep(FRAME_GAP_MS);
         }
@@ -112,7 +112,6 @@ export async function openSession(port: number) {
   };
 }
 
-// The ordering rules from the WebSocket contract, checked on any message sequence.
 export function assertOrdered(messages: Message[], assert: typeof import('node:assert/strict')) {
   const finals = new Set<number>();
   let lastFinal = -1;

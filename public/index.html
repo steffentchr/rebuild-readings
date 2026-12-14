@@ -220,8 +220,8 @@ function toggleMic(){
   setAsk(ASK);
   const code=err&&(err.code||err.message);
   if(code==='stopped'){setMic(false,'');return;}
-  setMic(false,code==='not_granted'?'Microphone not allowed. You can type instead.':'Could not start. Tap to try again, or type.');
-  if(code==='not_granted'){dict=null;error='Microphone not allowed. Type a few sentences instead.';render();}
+  setMic(false,'');
+  dict=null;error=code==='not_granted'?'Microphone not allowed. Type a few sentences instead.':'Could not start the microphone. Type a few sentences instead, or reload to try again.';render();
  });
  heard=false;
  setMic('wait','');
@@ -234,7 +234,6 @@ async function makeReading(){
 }
 
 render();
-const keepTyping=()=>{const ta=document.getElementById('said');if(ta)said=ta.value;};
 const NOTICE={busy:'Transcription is busy. Not your fault: keep talking or try again.',timeout:'Transcription is slow right now. Not your fault: keep talking.',upstream:'Transcription missed a bit. Not your fault: keep talking.',bad_audio:'Some audio could not be read. Not your fault: keep talking.'};
 const d=createDictation();
 if(d){
@@ -246,7 +245,7 @@ if(d){
  dict.onState(e=>{const st=e&&e.state,reason=e&&e.reason;
   if(st==='listening'){setMic(true,'');if(!heard)setAsk('Go ahead, I’m listening.');}
   else if(st==='idle'){const was=listening;setAsk(ASK);
-   if(reason==='dropped'){dict=null;error='The connection dropped. What you said is kept: type to carry on, or reload to talk again.';listening=false;starting=false;keepTyping();render();return;}
+   if(reason==='dropped'){if(e.unsettled)said=(said+' '+e.unsettled).trim();dict=null;error='The connection dropped. What you said is kept: type to carry on, or reload to talk again.';listening=false;starting=false;render();return;}
    setMic(false,reason==='limit'?'That is the maximum length for one go.':reason&&reason!=='stopped'?'Microphone stopped. Tap to try again.':'');
    if(was&&reason==='limit')autoMake();}
  });
@@ -263,7 +262,7 @@ function createDictation(){
  let interimSeg=-1,interimText='',finalSeg=-1;
  const release=()=>{if(node)node.disconnect();if(stream)stream.getTracks().forEach(t=>t.stop());if(ctx)ctx.close().catch(()=>{});node=stream=ctx=null;};
  const idle=reason=>{if(phase==='idle')return;phase='idle';release();if(ws&&ws.readyState<2)ws.close();ws=null;
-  const f=finishStop;finishStop=null;if(f)f();h.state({state:'idle',reason});};
+  const f=finishStop;finishStop=null;if(f)f();h.state({state:'idle',reason,unsettled:reason==='dropped'?interimText:''});};
  const onMessage=(m,ready)=>{
   if(m.type==='ready'){node.port.onmessage=e=>{if(ws&&ws.readyState===1&&phase==='listening')ws.send(e.data);};phase='listening';h.state({state:'listening'});ready();}
   else if(m.type==='interim'){if(m.seg>finalSeg){interimSeg=m.seg;interimText=m.text;h.partial(m.text);}}
@@ -281,10 +280,10 @@ function createDictation(){
    try{
     ctx=new AudioContext();
     await ctx.audioWorklet.addModule('capture-worklet.js');
-    node=new AudioWorkletNode(ctx,'capture');
-    ctx.createMediaStreamSource(stream).connect(node);
-   }catch(err){phase='idle';release();throw {code:'failed'};}
+   }catch(err){if(phase!=='starting')throw {code:'stopped'};phase='idle';release();throw {code:'failed'};}
    if(phase!=='starting'){release();throw {code:'stopped'};}
+   node=new AudioWorkletNode(ctx,'capture');
+   ctx.createMediaStreamSource(stream).connect(node);
    await new Promise((resolve,reject)=>{
     ws=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/listen');
     ws.onopen=()=>ws.send(JSON.stringify({type:'start'}));

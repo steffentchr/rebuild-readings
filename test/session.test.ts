@@ -131,7 +131,7 @@ test('a transcription that fails twice gives an error and the session carries on
   assert.deepEqual(session.messages.at(-1), { type: 'done', text: 'alpha charlie' });
 });
 
-test('after the first final, later clips are sent with the language detected for it', async (t) => {
+test('after the first final, later segments are sent with the language detected for it', async (t) => {
   const infercom = new FakeInfercom();
   infercom.respond = (call) => ({ text: call.word, language: call.index === 0 ? 'da' : 'no' });
   const server = await startServer(infercom, { interimMs: 60_000 });
@@ -182,5 +182,42 @@ test('stopping in silence gives done with empty text', async (t) => {
 
   assert.deepEqual(session.messages.map((m) => m.type), ['ready', 'done']);
   assert.equal(session.messages.at(-1)?.text, '');
+  assert.equal(infercom.calls.length, 0);
+});
+
+test('when the first final has no usable language, later segments are left to auto-detect', async (t) => {
+  const infercom = new FakeInfercom();
+  infercom.respond = (call) => ({ text: call.word, language: call.index === 0 ? undefined : 'da' });
+  const server = await startServer(infercom, { interimMs: 60_000 });
+  t.after(server.close);
+  const session = await openSession(server.port);
+
+  session.start();
+  await session.waitFor('ready');
+  await session.send(tone('alpha', 600), silence(400));
+  await session.waitFor('final');
+  await session.send(tone('bravo', 600), silence(400), tone('charlie', 600), silence(400));
+  session.stop();
+  await session.closed;
+
+  assert.deepEqual(
+    infercom.calls.map((c) => c.language),
+    [undefined, undefined, undefined],
+  );
+});
+
+test('a click too short to be speech is never sent for transcription', async (t) => {
+  const infercom = new FakeInfercom();
+  const server = await startServer(infercom, { minSpeechMs: 200 });
+  t.after(server.close);
+  const session = await openSession(server.port);
+
+  session.start();
+  await session.waitFor('ready');
+  await session.send(tone('alpha', 60), silence(1000));
+  session.stop();
+  await session.closed;
+
+  assert.deepEqual(session.messages, [{ type: 'ready' }, { type: 'done', text: '' }]);
   assert.equal(infercom.calls.length, 0);
 });

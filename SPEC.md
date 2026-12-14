@@ -152,7 +152,7 @@ server → client
 ### Infercom
 
 - Transcription uses Infercom's OpenAI-compatible audio transcriptions endpoint with Whisper Large v3. Infercom's public model list gives the ID as `Whisper-Large-v3`; it must be confirmed against `/v1/models` before use. Each interim checkpoint and each closed segment is sent as a short WAV clip.
-- Language: Whisper detects the language on every clip until the session's first final. The language detected for that final is then pinned and sent with every later clip in the session. The browser's language setting is never sent to Whisper. A Dane with an English browser must still be transcribed as Danish. This depends on Whisper's response including the detected language, which the probe confirms.
+- Language: Whisper detects the language on every clip until the session's first final with text. The language detected for that final is then pinned and sent with every later clip in the session. If Whisper names a language that cannot be mapped to an ISO-639-1 code, nothing is pinned and the session stays on detection. The browser's language setting is never sent to Whisper. A Dane with an English browser must still be transcribed as Danish. This depends on Whisper's response including the detected language, which the probe confirms.
 - Interim checkpoints transcribe the open segment from its start up to the newest audio, so each interim replaces the one before. This keeps interims close to what the final will say, at the price of sending some audio more than once. The interim rate is configurable so the cost can be tuned. See ADR 0001.
 - Readings use Gemma 4 31B through the OpenAI-compatible chat completions endpoint, asking for JSON output. Infercom's model list gives the ID as `gemma-4-31B-it`; it must be confirmed against `/v1/models` before use. Gemma 4 31B is listed among Infercom's EU sovereign models. Models that Infercom runs outside the EU, such as MiniMax M3.1 Flash, must not be configured.
 - The prompt keeps every rule from the original prototype, worded for the visitor rather than "the speaker":
@@ -169,7 +169,8 @@ server → client
 
   It adds three rules: skip platforms whose status is closed; prefer platforms that list the visitor's language; and treat the browser's language as a weak hint where the introduction says nothing about place or language. There is no IP geolocation.
 - Calls to Infercom have timeouts. Retries live above the client:
-  - The transcription session retries a failed transcription once. If it fails again, the segment is reported as an error and the session carries on.
+  - The transcription session retries a failed final once. If it fails again, the segment is reported as an error and the session carries on. Interims are not retried: a failed interim is skipped, because the next one replaces it, and a retry would spend rate-limit budget.
+  - A 429 from Infercom is reported as `busy`.
   - The reading service retries a failed or invalid reading once.
 
 ### Directory
@@ -197,12 +198,14 @@ server → client
 - Optional, with defaults:
   - the Infercom base URL;
   - the transcription model ID;
+  - the Infercom request timeout;
   - the reading model ID;
   - the allowed origin;
   - the voice-activity threshold;
   - the pause length that closes a segment (around 600 ms);
+  - the minimum voiced audio that counts as speech (around 200 ms). A shorter segment, such as a click, is dropped without being sent, because Whisper invents words for near-silence;
   - the maximum segment length (around 8 s);
-  - the interim interval (around 1 s);
+  - the interim interval (2 s, to stay inside Infercom's rate limit; see Further Notes);
   - the maximum session length (around 60 s);
   - the maximum number of concurrent sessions;
   - reading requests per IP per minute.
@@ -225,6 +228,8 @@ server → client
   - interims that arrive late, or out of order, are never sent after a newer interim or the final for the same segment;
   - a failed transcription is retried once, then produces an `error` while the session continues;
   - after the first final, later clips are sent with the language detected for that final;
+  - when the first final's language cannot be used, later clips are left to detection;
+  - a click too short to be speech is never sent for transcription;
   - the maximum session length ends the session with `limit`;
   - a connection from a foreign origin is refused;
   - going over the concurrent session limit returns `busy`;
@@ -270,7 +275,7 @@ server → client
   - `stream` does not stream.
   - Gemma's JSON mode works.
 
-  Still open: a Danish run, and the rate limits. Whisper allows 150 requests and Gemma 80 per window, probably a minute. That caps live sessions at two or three before the concurrency setting does.
+  Still open: a Danish run, and the rate limits. Whisper allows 150 requests and Gemma 80 per window, probably a minute. With 1 s interims one visitor uses roughly 60 to 70 Whisper requests a minute, so the default interim interval is 2 s, about 35 a minute, or around four visitors talking at once. The owner is asking Infercom about the window and a higher limit.
 
   Infercom's pricing page lists Whisper Large v3 at €0.11 per million input tokens, and gpt-oss-120b and Gemma 4 31B as EU sovereign models.
 - Interim transcription sends the open segment's audio more than once. If the cost or Infercom's rate limits become a problem, the first lever is a longer interim interval. The second is to drop interims and show only finals per pause.

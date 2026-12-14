@@ -6,6 +6,7 @@ export type Config = {
   infercomTimeoutMs: number;
   vadThreshold: number;
   pauseMs: number;
+  minSpeechMs: number;
   maxSegmentMs: number;
   interimMs: number;
   maxSessionMs: number;
@@ -19,8 +20,9 @@ export const defaults: Config = {
   infercomTimeoutMs: 15_000,
   vadThreshold: 0.02,
   pauseMs: 600,
+  minSpeechMs: 200,
   maxSegmentMs: 8000,
-  interimMs: 1000,
+  interimMs: 2000,
   maxSessionMs: 60_000,
 };
 
@@ -41,6 +43,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     infercomTimeoutMs: number(env, 'INFERCOM_TIMEOUT_MS', defaults.infercomTimeoutMs),
     vadThreshold: number(env, 'VAD_THRESHOLD', defaults.vadThreshold),
     pauseMs: number(env, 'PAUSE_MS', defaults.pauseMs),
+    minSpeechMs: number(env, 'MIN_SPEECH_MS', defaults.minSpeechMs),
     maxSegmentMs: number(env, 'MAX_SEGMENT_MS', defaults.maxSegmentMs),
     interimMs: number(env, 'INTERIM_MS', defaults.interimMs),
     maxSessionMs: number(env, 'MAX_SESSION_MS', defaults.maxSessionMs),

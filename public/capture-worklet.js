@@ -1,4 +1,3 @@
-// Turns microphone audio into 16 kHz mono PCM16 frames of 100 ms, the format the server's WebSocket expects.
 const TARGET_RATE = 16000;
 const FRAME = TARGET_RATE / 10;
 

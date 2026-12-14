@@ -1,7 +1,9 @@
 // Answers the open Infercom questions in HANDOFF.md with real calls.
-// Standalone on purpose: the service does not import it, and it imports nothing from the service.
+// The service never imports it. It borrows the client's language mapping so the
+// language it sends back is the one the service would pin.
 
 import { readFile } from 'node:fs/promises';
+import { languageCode } from '../src/infercom.ts';
 
 const key = process.env.INFERCOM_API_KEY;
 if (!key) {
@@ -132,7 +134,7 @@ async function transcribe(model: string, wav: Buffer) {
   }
 
   heading('POST /audio/transcriptions (language set)');
-  const language = detected && detected.length === 2 ? detected : 'en';
+  const language = languageCode(detected) ?? 'en';
   try {
     const { res, body, ms } = await timed(`${base}/audio/transcriptions`, {
       method: 'POST',

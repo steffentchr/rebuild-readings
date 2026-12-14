@@ -6,6 +6,7 @@ import { SAMPLE_RATE } from './wav.ts';
 export type SegmenterOptions = {
   vadThreshold: number;
   pauseMs: number;
+  minSpeechMs: number;
   maxSegmentMs: number;
   interimMs: number;
 };
@@ -24,6 +25,7 @@ export class Segmenter {
   private segment: Int16Array[] = [];
   private segmentSamples = 0;
   private silentSamples = 0;
+  private voicedSamples = 0;
   private sinceInterim = 0;
 
   constructor(options: SegmenterOptions) {
@@ -44,34 +46,43 @@ export class Segmenter {
   }
 
   stop(): SegmenterEvent[] {
-    return this.segmentSamples ? [this.close()] : [];
+    return this.segmentSamples ? this.close() : [];
   }
 
   private window(window: Int16Array, events: SegmenterEvent[]) {
     const voiced = rms(window) >= this.options.vadThreshold;
     if (!this.segmentSamples && !voiced) return;
-    if (!this.segmentSamples) events.push({ type: 'speech' });
+    const wasSpeech = this.isSpeech();
 
     this.segment.push(window.slice());
     this.segmentSamples += window.length;
+    if (voiced) this.voicedSamples += window.length;
     this.silentSamples = voiced ? 0 : this.silentSamples + window.length;
     this.sinceInterim += window.length;
+    if (!wasSpeech && this.isSpeech()) events.push({ type: 'speech' });
 
     if (ms(this.silentSamples) >= this.options.pauseMs || ms(this.segmentSamples) >= this.options.maxSegmentMs) {
-      events.push(this.close());
-    } else if (voiced && ms(this.sinceInterim) >= this.options.interimMs) {
+      events.push(...this.close());
+    } else if (this.isSpeech() && voiced && ms(this.sinceInterim) >= this.options.interimMs) {
       this.sinceInterim = 0;
       events.push({ type: 'interim', audio: concat(this.segment, this.segmentSamples) });
     }
   }
 
-  private close(): SegmenterEvent {
+  // Whisper invents words for near-silence, so a click or bump too short to be speech is dropped unsent.
+  private isSpeech() {
+    return ms(this.voicedSamples) >= this.options.minSpeechMs;
+  }
+
+  private close(): SegmenterEvent[] {
     const audio = concat(this.segment, this.segmentSamples);
+    const speech = this.isSpeech();
     this.segment = [];
     this.segmentSamples = 0;
     this.silentSamples = 0;
+    this.voicedSamples = 0;
     this.sinceInterim = 0;
-    return { type: 'close', audio };
+    return speech ? [{ type: 'close', audio }] : [];
   }
 }
 
