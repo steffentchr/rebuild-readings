@@ -169,7 +169,7 @@ function setMic(on,label){
  if(m){m.toggleAttribute('data-on',on===true);m.toggleAttribute('data-wait',wait);m.setAttribute('aria-label',on===true?'Stop recording':wait?'Cancel':'Start recording');}
  if(st)st.textContent=label;
 }
-// Highlight only a short snippet of the description that echoes the highlighted phrase in the reading.
+// Colour only the echo, so the why line visibly answers its phrase in the reading.
 function whyHTML(a){const w=String(a.why),h=String(a.echo||'').trim(),i=h?w.indexOf(h):-1;
  if(i<0)return esc(w);
  return esc(w.slice(0,i))+`<mark style="background:${esc(a.bg)}">${esc(h)}</mark>`+esc(w.slice(i+h.length));}

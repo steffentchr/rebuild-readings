@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { buildDirectory } from '../scripts/build-directory.ts';
+import { mkdtemp, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { buildDirectory, writeDirectory } from '../scripts/build-directory.ts';
 
 const fixture = async (name: string) =>
   JSON.parse(await readFile(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
@@ -13,7 +15,7 @@ test('the builder merges both sources into European platforms and reports what n
   const { platforms, report } = buildDirectory(prototype, gateway);
   const byName = new Map(platforms.map((p) => [p.name, p]));
 
-  assert.deepEqual(platforms.map((p) => p.name), ['Birda', 'Hazy', 'komoot', 'MYCY', 'Mystery', 'Nested', 'Tangled']);
+  assert.deepEqual(platforms.map((p) => p.name), ['Birda', 'Hazy', 'Hostess App', 'komoot', 'MYCY', 'Mystery', 'Nested', 'Tangled']);
 
   assert.deepEqual(byName.get('komoot'), {
     name: 'komoot',
@@ -29,7 +31,6 @@ test('the builder merges both sources into European platforms and reports what n
     apps: { web: true, ios: true, android: true },
   });
 
-  // Two platforms on one host are matched by name, not merged.
   assert.equal(byName.get('MYCY')?.pitch, 'Your career, minus the humblebrags.');
   assert.equal(byName.get('Nested')?.pitch, 'Find a flat before the flat finds someone else.');
   assert.equal(byName.get('Nested')?.status, 'beta');
@@ -52,10 +53,16 @@ test('the builder merges both sources into European platforms and reports what n
   assert.deepEqual(report.countryDisagreements, [{ name: 'Disagree', prototype: 'Germany', gateway: 'United States' }]);
   assert.deepEqual(report.sharedHosts, [{ host: 'linkedin.com', names: ['LinkedIn', 'MYCY', 'Nested'] }]);
   assert.deepEqual(report.duplicates, ['tangled']);
+  assert.deepEqual(report.renamed, [{ prototype: 'Hostess', gateway: 'Hostess App' }]);
 });
 
-test('rebuilding from the same inputs gives the same directory', async () => {
+test('rebuilding from the same inputs writes the same file', async () => {
   const prototype = await fixture('prototype-directory.json');
   const gateway = await fixture('gateway-directory.json');
-  assert.deepEqual(buildDirectory(prototype, gateway), buildDirectory(prototype, gateway));
+  const dir = await mkdtemp(join(tmpdir(), 'directory-'));
+
+  await writeDirectory(buildDirectory(prototype, gateway).platforms, join(dir, 'first.json'));
+  await writeDirectory(buildDirectory(prototype, gateway).platforms, join(dir, 'second.json'));
+
+  assert.deepEqual(await readFile(join(dir, 'first.json')), await readFile(join(dir, 'second.json')));
 });

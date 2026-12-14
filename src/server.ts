@@ -23,13 +23,18 @@ function json(res: http.ServerResponse, status: number, body: unknown) {
   res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
 }
 
-async function readBody(req: http.IncomingMessage): Promise<string | null> {
+// Null when the body is too large; undefined when the visitor went away mid-upload.
+async function readBody(req: http.IncomingMessage): Promise<string | null | undefined> {
   let size = 0;
   const chunks: Buffer[] = [];
-  for await (const chunk of req) {
-    size += chunk.length;
-    if (size > MAX_BODY_BYTES) return null;
-    chunks.push(chunk);
+  try {
+    for await (const chunk of req) {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) return null;
+      chunks.push(chunk);
+    }
+  } catch {
+    return undefined;
   }
   return Buffer.concat(chunks).toString('utf8');
 }
@@ -39,6 +44,7 @@ export function createServer({ config, infercom, directory }: { config: Config; 
 
   const reading = async (req: http.IncomingMessage, res: http.ServerResponse) => {
     const raw = await readBody(req);
+    if (raw === undefined) return void res.destroy();
     if (raw === null) return json(res, 413, { error: 'too_long' });
     let body: { introduction?: unknown; lang?: unknown };
     try {

@@ -1,4 +1,6 @@
 import { test } from 'node:test';
+import { once } from 'node:events';
+import net from 'node:net';
 import assert from 'node:assert/strict';
 import { InfercomError } from '../src/infercom.ts';
 import { loadDirectory } from '../src/directory.ts';
@@ -152,4 +154,35 @@ test('the prompt built from the committed directory stays within the token budge
   // No Gemma tokenizer offline; four characters a token is the usual estimate for mixed European text.
   const estimatedTokens = infercom.prompts[0].length / 4;
   assert.ok(estimatedTokens < 35_000, `prompt is about ${Math.round(estimatedTokens)} tokens`);
+});
+
+test('an introduction that contains a template placeholder stays inside its data block', async (t) => {
+  const infercom = new FakeInfercom();
+  infercom.readings.push(reading([]));
+  const server = await startServer(infercom);
+  t.after(server.close);
+  const introduction = 'I write templates all day, like {{directory}} and {{lang}}, and I love long walks.';
+
+  await postReading(server.url, { introduction, lang: 'en-GB' });
+
+  const prompt = infercom.prompts[0];
+  assert.ok(prompt.includes(`<introduction>\n${introduction}\n</introduction>`));
+  assert.equal(prompt.split('You want the best route.').length - 1, 1, 'the directory appears exactly once');
+  assert.ok(prompt.includes('"en-GB"'));
+});
+
+test('a visitor who aborts an upload does not take the server down', async (t) => {
+  const infercom = new FakeInfercom();
+  const server = await startServer(infercom);
+  t.after(server.close);
+
+  const socket = net.connect(server.port, '127.0.0.1');
+  await once(socket, 'connect');
+  socket.write('POST /reading HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 5000\r\n\r\n{"introduction": "half');
+  await new Promise((r) => setTimeout(r, 50));
+  socket.destroy();
+  await new Promise((r) => setTimeout(r, 50));
+
+  const res = await fetch(`${server.url}/health`);
+  assert.equal(res.status, 200);
 });

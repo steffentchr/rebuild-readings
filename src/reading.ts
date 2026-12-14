@@ -41,8 +41,8 @@ function directoryLines(directory: Platform[]) {
     .join('\n');
 }
 
-// The prototype's shaping step, moved to the server: only directory platforms,
-// one per phrase, at most six, and no marking left on a phrase without one.
+// Gemma can name platforms that are not in the directory, reuse a phrase or
+// mark more than the page can colour, so nothing reaches the page unchecked.
 function shape(raw: string, byName: Map<string, Platform>): Reading | null {
   let out: { paras?: unknown; platforms?: unknown };
   try {
@@ -87,9 +87,9 @@ export function createReadingService(infercom: InfercomClient, directory: Platfo
   const lines = directoryLines(directory);
 
   return async function makeReading(introduction: string, lang: string): Promise<Reading> {
-    const prompt = TEMPLATE.replace('{{introduction}}', () => introduction)
-      .replace('{{lang}}', () => lang)
-      .replace('{{directory}}', () => lines);
+    // One pass, so placeholder text inside the introduction is left as the visitor wrote it.
+    const values: Record<string, string> = { introduction, lang, directory: lines };
+    const prompt = TEMPLATE.replace(/\{\{(introduction|lang|directory)\}\}/g, (_, key: string) => values[key]);
     let lastError: unknown;
     for (let attempt = 0; attempt < 2; attempt++) {
       try {

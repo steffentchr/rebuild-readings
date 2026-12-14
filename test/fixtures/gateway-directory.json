@@ -17,6 +17,7 @@
     { "id": "tangled-2", "name": "tangled", "url": "https://tangled.org/", "country": "Netherlands", "categories": ["Code"], "tier": "european", "source": "rebuild", "pages": {} },
     { "id": "hazy", "name": "Hazy", "url": "https://hazy.eu/", "country": "Norway, Ukraine", "categories": ["Social"], "tier": "european", "source": "rebuild",
       "card": { "summary": "Might still be running.", "audience": "Unclear", "features": [], "languages": ["no"], "apps": { "web": true, "ios": null, "android": null }, "signup_url": null, "status": "unclear", "is_social": false }, "pages": {} },
+    { "id": "hostess", "name": "Hostess App", "url": "https://hostess.io/", "country": "The Netherlands", "categories": ["Travel"], "tier": "european", "source": "rebuild", "pages": {} },
     { "id": "nourl", "name": "NoUrl", "url": null, "country": "Germany", "categories": ["Social"], "tier": "european", "source": "rebuild", "pages": {} }
   ]
 }

@@ -29,6 +29,7 @@ export type Report = {
   countryDisagreements: { name: string; prototype: string; gateway: string }[];
   sharedHosts: { host: string; names: string[] }[];
   duplicates: string[];
+  renamed: { prototype: string; gateway: string }[];
 };
 
 const EUROPEAN = new Set([
@@ -44,6 +45,11 @@ const EUROPEAN = new Set([
 ]);
 
 const UNKNOWN = new Set(['', '?', 'unknown']);
+
+const sameCountry = (a: string, b: string) => {
+  const norm = (c: string) => c.trim().toLowerCase().replace(/^the /, '');
+  return norm(a) === norm(b);
+};
 
 export function hostOf(urlOrHost: string | null | undefined): string {
   if (!urlOrHost) return '';
@@ -65,7 +71,7 @@ function countryVerdict(country: string | null): 'european' | 'unknown' | 'outsi
 }
 
 export function buildDirectory(prototype: PrototypeRow[], gateway: { platforms: GatewayPlatform[] }) {
-  const report: Report = { dropped: [], unknownCountry: [], countryDisagreements: [], sharedHosts: [], duplicates: [] };
+  const report: Report = { dropped: [], unknownCountry: [], countryDisagreements: [], sharedHosts: [], duplicates: [], renamed: [] };
 
   // The gateway lists a few platforms twice under one name; a name is a platform's identity, so the first one wins.
   const gatewayByName = new Map<string, GatewayPlatform>();
@@ -76,21 +82,26 @@ export function buildDirectory(prototype: PrototypeRow[], gateway: { platforms: 
   }
   const gatewayPlatforms = [...gatewayByName.values()];
 
+  // Names seen on each host, across both sources, for the shared-hosts section of the report.
   const namesByHost = new Map<string, Map<string, string>>();
-  const note = (host: string, name: string) => {
+  const recordName = (host: string, name: string) => {
     if (!host) return;
     if (!namesByHost.has(host)) namesByHost.set(host, new Map());
     const names = namesByHost.get(host)!;
     if (!names.has(name.toLowerCase())) names.set(name.toLowerCase(), name);
   };
   const prototypeHostCount = new Map<string, number>();
-  for (const [, host] of prototype) prototypeHostCount.set(hostOf(host), (prototypeHostCount.get(hostOf(host)) ?? 0) + 1);
+  for (const [, rawHost] of prototype) {
+    const host = hostOf(rawHost);
+    prototypeHostCount.set(host, (prototypeHostCount.get(host) ?? 0) + 1);
+  }
   const gatewayByHost = new Map<string, GatewayPlatform[]>();
   for (const g of gatewayPlatforms) {
     const host = hostOf(g.url);
-    note(host, g.name);
+    recordName(host, g.name);
     if (host) gatewayByHost.set(host, [...(gatewayByHost.get(host) ?? []), g]);
   }
+  const hostIsShared = (host: string) => (prototypeHostCount.get(host) ?? 0) > 1 || (gatewayByHost.get(host)?.length ?? 0) > 1;
 
   type Candidate = { platform: Platform; tier: GatewayPlatform['tier']; closed: boolean; hasUrl: boolean };
   const candidates: Candidate[] = [];
@@ -122,13 +133,13 @@ export function buildDirectory(prototype: PrototypeRow[], gateway: { platforms: 
   for (const row of prototype) {
     const [name, rawHost, country, category, pitch] = row;
     const host = hostOf(rawHost);
-    note(host, name);
-    const sameHost = gatewayByHost.get(host);
-    const g =
-      prototypeHostCount.get(host) === 1 && sameHost?.length === 1 ? sameHost[0] : gatewayByName.get(name.toLowerCase());
+    recordName(host, name);
+    const byHost = !hostIsShared(host) ? gatewayByHost.get(host)?.[0] : undefined;
+    const g = byHost ?? gatewayByName.get(name.toLowerCase());
     if (g) {
       matched.add(g);
-      if (countryVerdict(country) !== 'unknown' && g.country && g.country !== country) {
+      if (byHost && byHost.name.toLowerCase() !== name.toLowerCase()) report.renamed.push({ prototype: name, gateway: byHost.name });
+      if (countryVerdict(country) !== 'unknown' && g.country && !sameCountry(g.country, country)) {
         report.countryDisagreements.push({ name: g.name, prototype: country, gateway: g.country });
       }
       candidates.push(fromGateway(g, row));
@@ -173,7 +184,7 @@ export function buildDirectory(prototype: PrototypeRow[], gateway: { platforms: 
   }
 
   for (const [host, names] of namesByHost) {
-    if (names.size > 1) report.sharedHosts.push({ host, names: [...names.values()].sort((a, b) => byName({ name: a }, { name: b })) });
+    if (hostIsShared(host) && names.size > 1) report.sharedHosts.push({ host, names: [...names.values()].sort((a, b) => byName({ name: a }, { name: b })) });
   }
   platforms.sort(byName);
   report.dropped.sort(byName);
@@ -181,7 +192,12 @@ export function buildDirectory(prototype: PrototypeRow[], gateway: { platforms: 
   report.countryDisagreements.sort(byName);
   report.sharedHosts.sort((a, b) => a.host.localeCompare(b.host));
   report.duplicates.sort();
+  report.renamed.sort((a, b) => a.prototype.toLowerCase().localeCompare(b.prototype.toLowerCase()));
   return { platforms, report };
+}
+
+export async function writeDirectory(platforms: Platform[], path = DIRECTORY_PATH) {
+  await writeFile(path, `${JSON.stringify(platforms, null, 1)}\n`);
 }
 
 function printReport(platforms: Platform[], report: Report) {
@@ -196,6 +212,7 @@ function printReport(platforms: Platform[], report: Report) {
   section('Country disagreements, gateway used', report.countryDisagreements.map((d) => `${d.name}: prototype ${d.prototype}, gateway ${d.gateway}`));
   section('Shared hosts, matched by name', report.sharedHosts.map((s) => `${s.host}: ${s.names.join(', ')}`));
   section('Duplicate names in the gateway, first kept', report.duplicates);
+  section('Matched by host under a different name, gateway name used', report.renamed.map((r) => `${r.prototype} -> ${r.gateway}`));
 }
 
 if (import.meta.main) {
@@ -207,6 +224,6 @@ if (import.meta.main) {
   const prototype = JSON.parse(await readFile(join(import.meta.dirname, '..', 'prototype', 'directory.json'), 'utf8'));
   const gateway = JSON.parse(await readFile(gatewayPath, 'utf8'));
   const { platforms, report } = buildDirectory(prototype, gateway);
-  await writeFile(DIRECTORY_PATH, `${JSON.stringify(platforms, null, 1)}\n`);
+  await writeDirectory(platforms);
   printReport(platforms, report);
 }

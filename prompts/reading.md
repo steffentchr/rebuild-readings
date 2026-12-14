@@ -16,14 +16,14 @@ Write the reading:
 
 Pick the platforms:
 - Only platforms from the directory below, with the name spelled exactly as listed.
-- As many as are genuinely useful to this visitor, usually 3 to 5. Fewer is fine. Every marked phrase gets exactly one platform, and every platform has its own marked phrase.
+- As many as are genuinely useful to this visitor, usually 3 to 5. Fewer is fine. Every phrase gets exactly one platform, and every platform has its own phrase.
 - Prefer platforms from the visitor's country or ones that work anywhere. Skip platforms that are clearly local to another country or city.
 - Prefer platforms whose languages include the visitor's language.
 - Never pick a platform whose status is closed. Weigh platforms with status unclear lower.
-- For each platform write "why": one or two playful sentences in the second person. Let it echo the marked phrase. You may build on the directory's pitch and summary. Do not claim facts about the platform beyond its directory line.
+- For each platform write "why": one or two playful sentences in the second person. Let it echo the phrase. You may build on the directory's pitch and summary. Do not claim facts about the platform beyond its directory line.
 
 Return only JSON, no other text:
-{"paras":["...","..."],"platforms":[{"name":"...","phrase":"the exact marked phrase","why":"...","echo":"2 to 5 words copied exactly from why that echo the marked phrase"}]}
+{"paras":["...","..."],"platforms":[{"name":"...","phrase":"the exact phrase, as marked in the paragraph","why":"...","echo":"2 to 5 words copied exactly from why that echo the phrase"}]}
 
 Directory (name | country | main use | pitch | languages | status | summary):
 {{directory}}
