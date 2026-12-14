@@ -7,7 +7,7 @@
   },
   "scripts": {
     "start": "node src/main.ts",
-    "test": "node --test \"test/**/*.test.ts\"",
+    "test": "node --test --test-timeout=20000 \"test/**/*.test.ts\"",
     "typecheck": "tsc",
     "probe": "node scripts/probe-infercom.ts"
   },

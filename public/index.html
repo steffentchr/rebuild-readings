@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Profiles prototype</title>
+<meta name="description" content="A clickable phone prototype that turns a short spoken self-introduction into a playful personal reading, then recommends European social apps from the Rebuild directory. Talk for twenty seconds or pick an example, read the text with highlighted phrases, then see matching app recommendations. Monospace type on off-white, in the style of a directory listing.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--page:light-dark(#e8e8e8,#151527);--ink:#22223e;--paper:#f7f8f9;--muted:#5f5f79;--hover:#e7ecf0}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:var(--page);display:grid;place-items:center;font-family:'DM Mono',ui-monospace,Menlo,monospace;letter-spacing:-.02em}
+#phone{width:390px;height:min(844px,calc(100dvh - 32px));background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:36px;overflow:hidden;display:flex;flex-direction:column}
+#screen{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:24px;display:flex;flex-direction:column}
+@media(max-width:480px){#phone{width:100vw;height:100dvh;border:0;border-radius:0}}
+button{font:inherit;letter-spacing:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid #6ba1cc;outline-offset:2px}
+.view{flex:1 0 auto;display:flex;flex-direction:column}
+.home{gap:18px;padding-bottom:16px}
+.ask{margin:auto 0;white-space:pre-line;font-size:22px;line-height:1.35;text-align:center}
+.ask[hidden]{display:none}
+.said{margin:auto 0;max-height:330px;overflow-y:auto;font-size:20px;line-height:1.5;text-align:center;color:var(--ink)}
+.said:empty{display:none}
+.mic{align-self:center;width:132px;height:132px;border-radius:50%;border:0;background:#d16b6b;color:#fff;display:grid;place-items:center}
+.mic:hover{background:#c25a5a}
+.mic[data-on]{background:#ac1d24;color:#fff}
+.mic[data-wait]{animation:micwait 1s ease-in-out infinite}
+@keyframes micwait{50%{opacity:.55}}
+@media(prefers-reduced-motion:reduce){.mic[data-wait]{animation:none;opacity:.7}}
+.mic[hidden]{display:none}
+.state{margin:0;min-height:22px;font-size:14px;color:var(--muted);text-align:center}
+textarea{width:100%;min-height:120px;resize:vertical;border:2px solid var(--ink);border-radius:4px;background:#fff;color:var(--ink);font:16px/1.5 'DM Mono',ui-monospace,monospace;letter-spacing:-.02em;padding:12px}
+.next:disabled{opacity:.45;cursor:default}.next:disabled:hover{background:var(--paper)}
+#screen{position:relative}
+.exbtn{position:absolute;top:26px;right:12px;min-height:44px;padding:0 10px;border:0;background:none;font-size:14px;opacity:.3}
+.exbtn:hover,.exbtn[aria-expanded=true]{opacity:1}
+.reload{position:absolute;top:26px;left:12px;width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;background:none;opacity:.3}
+.reload:hover{opacity:1}
+.logo{position:absolute;top:40px;left:50%;transform:translateX(-50%);height:16px;width:auto}
+.exmenu{position:absolute;top:58px;right:16px;z-index:2;min-width:180px;display:flex;flex-direction:column;border:2px solid var(--ink);border-radius:4px;background:var(--paper)}
+.exmenu[hidden]{display:none}
+.ex{min-height:48px;padding:0 16px;border:0;background:none;text-align:left;font-size:17px}
+.ex+.ex{border-top:1px solid #d9d9e0}
+.ex:hover{background:var(--hover)}
+.wait{position:absolute;inset:0;background:#fff;display:grid;place-content:center;grid-template-columns:repeat(var(--cols),30px);grid-auto-rows:30px;gap:26px;overflow:hidden}
+.wait i{width:30px;height:30px;border-radius:50%;background:var(--c);opacity:0;animation:blink var(--d,2.4s) step-end var(--l,0s) infinite}
+@keyframes blink{0%,49.9%{opacity:0}50%,100%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.wait i{animation:none;opacity:.35}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.err{margin:0;font-size:14px;color:#ac1d24;text-align:center}
+.pick,.next{display:flex;align-items:center;justify-content:space-between;border:2px solid var(--ink);border-radius:4px;background:var(--paper);text-align:left}
+.pick{min-height:88px;padding:0 24px;font-size:30px;line-height:1.2}
+.pick:hover,.next:hover{background:var(--hover)}
+.back{display:flex;align-items:center;gap:6px;min-height:44px;align-self:flex-start;padding:0;border:0;background:none;font-size:15px}
+.back:hover{text-decoration:underline}
+.reading{gap:16px}
+.text{flex:1 0 auto;display:flex;flex-direction:column;gap:18px}
+.text p{margin:0;font-size:20px;line-height:1.5}
+mark{color:var(--ink);padding:0 3px;border-radius:4px}
+.next{min-height:60px;padding:0 20px;font-size:18px}
+.apps{gap:14px}
+h1{margin:0;font-size:26px;line-height:1.25;font-weight:400}
+.list{display:flex;flex-direction:column;gap:10px}
+.card{border:2px solid var(--ink);border-radius:4px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.name{font-size:20px;line-height:1.2}
+.host{font-size:13px;color:var(--muted);text-decoration:none}.host:hover{text-decoration:underline}
+.why{margin:0;font-size:15px;line-height:1.45}
+.why mark{padding:1px 3px;border-radius:3px;color:inherit;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+</style>
+</head>
+<body>
+<main id="phone" aria-label="Phone prototype">
+<div id="screen" aria-live="polite"><p>Loading…</p></div>
+</main>
+<script>
+{
+const O='#d4a77a',G='#73b088',B='#8fb5d9',P='#e1aeb0',Y='#f4e2d2';
+const people=[
+ {id:'steffen',name:'Steffen',
+  paras:[
+   `You studied political science because you wanted to know how people [[organise and decide together|${B}]]. Then you spent twenty years [[building for the web|${G}]] so they could do it online. Democracy, but with better hosting.`,
+   `At home you are a [[passionate dad of three|${O}]], outnumbered and loving it. On matchdays you are the loud one in the stands. Politics you treat like a scenic route: you drive by, slow down, and [[have a good look|${Y}]].`],
+  apps:[
+   {name:'Opiwide',host:'opiwide.com',why:'You want polls where everyone is verified with MitID. Finally, opinions that have to show their passport.',hi:'polls',because:'organise and decide together',bg:B},
+   {name:'Eddie',host:'eddie.chat',why:'You want chat built on email, open source. Twenty years on the web, and email is still the protocol that never let you down.',hi:'Twenty years on the web',because:'building for the web',bg:G},
+   {name:'Familio',host:'familiohq.com',why:'Your family wants other families. With three kids you are basically a team already. Time to find the opposition.',hi:'three kids',because:'passionate dad of three',bg:O},
+   {name:'Purple Social',host:'purple.social',why:'You want substance over noise. Drive by, read one good thread, drive on. No doomscrolling toll.',hi:'one good thread',because:'have a good look',bg:Y}]},
+ {id:'sarp',name:'Sarp',
+  paras:[
+   `Your calendar runs on your stomach and your ears. [[Good food|${O}]] first, always. Then somewhere loud: a [[live set|${B}]], a basketball game, a [[lower-league match|${G}]] where everyone knows the chants and nobody checks the table.`,
+   `By day you design software for restaurants, so even your job is a little bit about dinner. Your eye keeps wandering to buildings, [[design and art|${P}]]. And setting the pace for all of it: [[a whippet, faster than everyone|${Y}]].`],
+  apps:[
+   {name:'World of Mouth',host:'worldofmouth.app',why:'You trust chefs more than reviews. Five stars from a stranger, or a nod from someone who cooks for a living? Easy choice.',hi:'someone who cooks for a living',because:'good food',bg:O},
+   {name:'Scuff',host:'scuff.cat',why:'You want to follow nightlife and concerts in Barcelona, and know where the night is going before the night does.',hi:'concerts',because:'live set',bg:B},
+   {name:'FEEBERSE',host:'feeberse.com',why:'You want football micro-videos. Ninety minutes in the stands is great. Ninety seconds on the way home also counts.',hi:'Ninety minutes in the stands',because:'lower-league match',bg:G},
+   {name:'Artfinder',host:'artfinder.com',why:'You want to buy art from real artists. Your walls have been patient long enough.',hi:'real artists',because:'design and art',bg:P},
+   {name:'TrustedHousesitters',host:'trustedhousesitters.com',why:'Someone has to keep the whippet company while you are off at a gig in another city. Find a sitter who will love the couch-hogging as much as you do.',hi:'the whippet',because:'a whippet, faster than everyone',bg:Y}]},
+ {id:'najapas',name:'Najapas',
+  paras:[
+   `Somewhere along the way the woods stopped being scenery and became neighbours. Small-town life gives you room, and you have noticed you want more of it, not less.`,
+   `Your current project is [[nature literacy|${G}]]: knowing [[who's singing in the trees|${B}]], what that mushroom is, and why the moss grows on that side. Next, you want to [[spend even more time out there|${O}]] and [[find new paths through it|${P}]].`],
+  apps:[
+   {name:'Arter.dk',host:'arter.dk',why:'You spotted a species and want to identify it. Turn “some kind of beetle” into a name you can drop at dinner.',hi:'a name you can drop at dinner',because:'nature literacy',bg:G},
+   {name:'Birda',host:'birda.org',why:'You spotted a woodpecker and need to tell someone. These people will actually care.',hi:'a woodpecker',because:"who's singing in the trees",bg:B},
+   {name:'Landjord',host:'landjord.com',why:'You want wild camping in Denmark. Your own woods are lovely. Someone else’s woods for a night are an adventure.',hi:'Someone else’s woods',because:'spend even more time out there',bg:O},
+   {name:'Komoot',host:'komoot.com',why:'You want the best route. Or at least one you haven’t walked a hundred times.',hi:'one you haven’t walked a hundred times',because:'find new paths through it',bg:P}]}
+];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COLORS=[O,G,B,P,Y];
+const para=str=>str.split(/(\[\[[^\]]+\]\])/).filter(Boolean).map(x=>{const m=x.match(/^\[\[(.+)\|(.+)\]\]$/);return m?`<mark style="background:${esc(m[2])}">${esc(m[1])}</mark>`:esc(x)}).join('');
+const chev='<svg aria-hidden="true" width="22" height="22" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 3l6 6-6 6"/></svg>';
+const backIcon='<svg aria-hidden="true" width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3L6 9l6 6"/></svg>';
+const rebuildLogo='<svg class="logo" role="img" aria-label="Rebuild" width="95" height="16" viewBox="0 0 95 16" fill="none" xmlns="http://www.w3.org/2000/svg"> <path d="M0 0.338013H7.53339C10.7388 0.338013 12.4294 1.96101 12.4294 4.40902C12.4294 6.85704 10.5765 8.15543 8.46661 8.41241C10.563 8.61528 11.4691 9.96778 11.8749 12.4023L12.4159 15.6753H9.18343L8.80474 12.5105C8.60186 10.6846 7.88504 9.79195 5.95097 9.79195H3.09721V15.6753H0V0.338013ZM9.37278 4.89592C9.37278 3.62458 8.50719 2.78603 6.85714 2.78603H3.09721V7.28984H6.53255C8.46661 7.28984 9.38631 6.37014 9.38631 4.90944L9.37278 4.89592Z" fill="#22223E" /> <path d="M14.5665 10.1978C14.5665 6.54608 16.8657 4.44971 19.9765 4.44971C23.0872 4.44971 25.1836 6.76248 25.1836 10.3331V10.8064H17.5014C17.569 12.4835 18.3941 13.7955 20.1253 13.7955C21.8564 13.7955 22.2351 12.9434 22.6409 11.7397L25.1295 12.6323C24.4668 14.4582 22.7897 16 19.99 16C17.1903 16 14.553 13.6873 14.553 10.2113L14.5665 10.1978ZM22.2081 8.94C22.1405 7.35758 21.2884 6.55961 19.963 6.55961C18.6375 6.55961 17.7313 7.38463 17.5826 8.94H22.2216H22.2081Z" fill="#22223E" /> <path d="M29.6872 13.4166V15.6888H27.9966V0.338013H29.7278V6.95171C30.2417 5.61274 31.4184 4.47665 33.3119 4.47665C35.2054 4.47665 37.7616 6.57301 37.7616 10.1977C37.7616 13.8224 35.8681 15.9458 33.393 15.9458C30.918 15.9458 30.2282 14.8503 29.6737 13.4031L29.6872 13.4166ZM35.9898 10.1842C35.9898 7.43861 34.7591 5.92382 32.852 5.92382C30.945 5.92382 29.6872 7.54681 29.6872 10.2247C29.6872 12.9027 30.9315 14.4986 32.8791 14.4986C34.8267 14.4986 36.0033 13.0109 36.0033 10.1706L35.9898 10.1842Z" fill="#22223E" /> <path d="M40.4126 11.8073V4.7743H42.1708V11.4286C42.1708 13.4167 42.8336 14.4176 44.3348 14.4176C45.8361 14.4176 47.5267 12.9298 47.5267 10.279V4.7743H49.285V15.6889H47.5673V13.1327C47.0263 14.6746 45.7685 15.9459 43.8479 15.9459C41.9274 15.9459 40.4126 14.3364 40.4126 11.8208V11.8073Z" fill="#22223E" /> <path d="M51.9629 14.2959H55.9257V6.14033H52.4092V4.76078H57.6704V14.2959H61.4574V15.6754H51.9629V14.2959ZM55.6687 1.06847C55.6687 0.473373 56.115 0 56.7778 0C57.4405 0 57.9139 0.473373 57.9139 1.06847C57.9139 1.66357 57.4675 2.16399 56.7778 2.16399C56.088 2.16399 55.6687 1.69062 55.6687 1.06847Z" fill="#22223E" /> <path d="M63.8919 14.2959H67.8548V1.70413H64.3383V0.324585H69.613V14.2959H73.3729V15.6754H63.8784V14.2959H63.8919Z" fill="#22223E" /> <path d="M74.9282 10.1977C74.9282 6.58654 76.8217 4.47665 79.405 4.47665C81.9882 4.47665 82.4751 5.61274 82.9891 6.95171V0.338013H84.7473V15.6888H83.0161V13.4843C82.4616 14.8638 81.1632 15.9593 79.2968 15.9593C77.4303 15.9593 74.9282 13.9982 74.9282 10.2112V10.1977ZM83.0161 10.2247C83.0161 7.50623 81.7448 5.89677 79.8783 5.89677C78.0119 5.89677 76.7406 7.45214 76.7406 10.1706C76.7406 12.8892 77.9443 14.4986 79.8648 14.4986C81.7854 14.4986 83.0567 12.7404 83.0297 10.2247H83.0161Z" fill="#22223E" /> <path d="M88.115 12.6863C88.115 10.8739 89.5757 9.42677 91.4421 9.42677C93.3086 9.42677 94.7693 10.8739 94.7693 12.6863C94.7693 14.4986 93.2815 15.9458 91.4421 15.9458C89.6027 15.9458 88.115 14.5122 88.115 12.6863Z" fill="#22223E" /> </svg>';
+const reloadIcon='<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>';
+const micIcon='<svg aria-hidden="true" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>';
+const screen=document.getElementById('screen');
+let state={step:'home',id:null};
+let mine=null;          // the reading Claude wrote for the speaker
+let said='';            // settled words from dictation or typing
+let dict=null,sample=null,listening=false,starting=false,busy=false,error='',heard=false,lastPartial='';
+let sampleKnown=false;
+const cur=()=>state.id==='me'?mine:people.find(x=>x.id===state.id);
+
+function homeHTML(){
+ return `<div class="view home">
+${rebuildLogo}
+<button class="reload" id="reload" type="button" aria-label="Reload">${reloadIcon}</button>
+<button class="exbtn" id="exbtn" type="button" aria-expanded="false" aria-controls="exmenu">Examples</button>
+<div class="exmenu" id="exmenu" hidden>${people.map(x=>`<button class="ex" type="button" data-open="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>
+<p class="ask" id="ask"${dict&&said?' hidden':''}>${ASK}</p>
+${dict?`<p class="said" id="saidView" aria-live="polite">${esc(said)}</p>`:''}
+${dict?'':`<label for="said" class="state" style="text-align:left">Type a few sentences about yourself.</label>
+<textarea id="said" placeholder="I live in… I love… I work in…">${esc(said)}</textarea>`}
+${dict?'':`<button class="next" id="make" type="button"${said.trim().length<20||!sample?' disabled':''}>Make my reading${chev}</button>`}
+${error?`<p class="err" role="alert">${esc(error)}</p>`:''}
+${!sample&&sampleKnown?'<p class="state">Readings are not switched on yet. Try an example.</p>':''}
+<p class="state" id="micState"></p>
+${dict?'<p class="state">Your voice is transcribed in the EU and not stored.</p>':''}
+<button class="mic" id="mic" type="button" aria-label="Start recording"${dict?'':' hidden'}>${micIcon}</button>
+</div>`;
+}
+function render(){
+ const p=cur();
+ if(state.step==='home'){screen.innerHTML=homeHTML();wireHome();}
+ else if(state.step==='wait'){
+  const cols=Math.max(4,Math.floor((screen.clientWidth+26)/56)),rows=Math.max(6,Math.floor((screen.clientHeight+26)/56));
+  const DOT=['#d16b6b',O,G,B,P,Y];
+  const dots=Array.from({length:cols*rows},()=>`<i style="--c:${DOT[Math.floor(Math.random()*DOT.length)]};--d:${(1.6+Math.random()*2.4).toFixed(2)}s;--l:${(-Math.random()*4).toFixed(2)}s"></i>`).join('');
+  screen.innerHTML=`<div class="wait" style="--cols:${cols}" aria-hidden="true">${dots}</div><p class="sr" role="status">Making your reading…</p>`;
+ }else if(state.step==='reading'){
+  screen.innerHTML=`<div class="view reading"><button class="back" type="button" data-go="home">${backIcon}Back</button><div class="text">${p.paras.map(t=>`<p>${para(t)}</p>`).join('')}</div>${p.apps.length?`<button class="next" type="button" data-go="apps">Give me recommendations${chev}</button>`:''}</div>`;
+ }else{
+  screen.innerHTML=`<div class="view apps"><button class="back" type="button" data-go="reading">${backIcon}Back</button><h1>Your recommendations</h1><div class="list">${p.apps.map(a=>`<div class="card"><div class="head"><span class="name">${esc(a.name)}</span><a class="host" href="https://${esc(a.host)}" target="_blank" rel="noopener noreferrer">${esc(a.host)}</a></div><p class="why">${whyHTML(a)}</p></div>`).join('')}</div></div>`;
+ }
+ screen.scrollTop=0;
+ if(state.step==='reading'||state.step==='apps'){const f=screen.querySelector('button');if(f)f.focus({preventScroll:true});}
+}
+function wireHome(){
+ const ta=document.getElementById('said'),make=document.getElementById('make');
+ if(!ta||!make)return;
+ ta.addEventListener('input',()=>{said=ta.value;make.disabled=said.trim().length<20||!sample;});
+}
+const ASK='Swap Big Tech for a European social platform that fits.\n\nTell us what you’re into.';
+function setAsk(t){const q=document.getElementById('ask');if(q)q.textContent=t;}
+function setMic(on,label){
+ const wait=on==='wait';listening=on===true;starting=wait;const m=document.getElementById('mic'),st=document.getElementById('micState');
+ if(m){m.toggleAttribute('data-on',on===true);m.toggleAttribute('data-wait',wait);m.setAttribute('aria-label',on===true?'Stop recording':wait?'Cancel':'Start recording');}
+ if(st)st.textContent=label;
+}
+// Highlight only a short snippet of the description that echoes the highlighted phrase in the reading.
+function whyHTML(a){const w=String(a.why),h=String(a.hi||'').trim(),i=h?w.indexOf(h):-1;
+ if(i<0)return esc(w);
+ return esc(w.slice(0,i))+`<mark style="background:${esc(a.bg)}">${esc(h)}</mark>`+esc(w.slice(i+h.length));}
+function showWords(partial){
+ if(partial)lastPartial=partial;
+ const st=document.getElementById('micState');if(st&&(said||partial))st.textContent='';
+ const v=document.getElementById('saidView');
+ if(v){v.textContent=(said+(partial?(said?' ':'')+partial:'')).trim();v.scrollTop=v.scrollHeight;
+  const q=document.getElementById('ask');if(q)q.hidden=!!v.textContent;}
+ const ta=document.getElementById('said');if(!ta)return;
+ ta.value=(said+(partial?(said?' ':'')+partial:'')).trim();
+ const make=document.getElementById('make');if(make)make.disabled=ta.value.trim().length<20||!sample;
+}
+
+screen.addEventListener('keydown',e=>{if(e.key==='Escape'){const m=document.getElementById('exmenu'),b=document.getElementById('exbtn');if(m&&!m.hidden){m.hidden=true;b.setAttribute('aria-expanded','false');b.focus();}}});
+screen.addEventListener('click',e=>{
+ if(!e.target.closest('#exmenu,#exbtn')){const m=document.getElementById('exmenu'),x=document.getElementById('exbtn');if(m&&!m.hidden){m.hidden=true;x.setAttribute('aria-expanded','false');}}
+ const b=e.target.closest('button');if(!b)return;
+ if(b.id==='exbtn'){const m=document.getElementById('exmenu');const open=m.hidden;m.hidden=!open;b.setAttribute('aria-expanded',String(open));if(open){const f=m.querySelector('button');if(f)f.focus();}return;}
+ if(b.id==='reload'){if(listening&&dict)dict.stop().catch(()=>{});try{location.reload();}catch(err){said='';mine=null;error='';state={step:'home',id:null};render();}return;}
+ if(b.id==='mic'){toggleMic();return;}
+ if(b.id==='make'){makeReading();return;}
+ if(b.dataset.open){state={step:'reading',id:b.dataset.open};}
+ else if(b.dataset.go==='home'){state={step:'home',id:null};said='';mine=null;error='';}
+ else if(b.dataset.go){state={...state,step:b.dataset.go};}
+ render();
+});
+
+// After the speaker stops recording, make the reading straight away.
+function autoMake(){
+ if(state.step!=='home'||busy)return;
+ if(!said.trim()&&lastPartial)said=lastPartial;
+ const ta=document.getElementById('said');const text=(ta?ta.value:said).trim();
+ if(text.length<20){setMic(false,'Say a little more, then stop again.');return;}
+ if(!sample)return;
+ makeReading();
+}
+function toggleMic(){
+ if(!dict)return;
+ if(starting){setMic(false,'');setAsk(ASK);dict.stop().catch(()=>{});return;}
+ if(listening){setMic(false,'');setAsk(ASK);dict.stop().catch(()=>{}).then(autoMake);return;}
+ lastPartial='';
+ const ta=document.getElementById('said');if(ta)said=ta.value.trim();
+ error='';
+ dict.start().catch(err=>{
+  setAsk(ASK);
+  const code=err&&(err.code||err.message);
+  if(code==='stopped'){setMic(false,'');return;}
+  setMic(false,code==='not_granted'?'Microphone not allowed. You can type instead.':'Could not start. Tap to try again, or type.');
+  if(code==='not_granted'){dict=null;error='Microphone not allowed. Type a few sentences instead.';render();}
+ });
+ heard=false;
+ setMic('wait','');
+ setAsk('Get ready…');
+}
+
+async function makeReading(){
+ const ta=document.getElementById('said');said=(ta?ta.value:said).trim();
+ if(said.length<20||!sample||busy)return;
+}
+
+render();
+const keepTyping=()=>{const ta=document.getElementById('said');if(ta)said=ta.value;};
+const NOTICE={busy:'Transcription is busy. Not your fault: keep talking or try again.',timeout:'Transcription is slow right now. Not your fault: keep talking.',upstream:'Transcription missed a bit. Not your fault: keep talking.',bad_audio:'Some audio could not be read. Not your fault: keep talking.'};
+const d=createDictation();
+if(d){
+ dict=d;
+ const words=e=>typeof e==='string'?e:String((e&&(e.text??e.transcript??(e.result&&e.result.text)))||'');
+ dict.onPartial(e=>{heard=true;showWords(words(e));});
+ dict.onFinal(e=>{heard=true;const t=words(e).trim();if(t)said=(said+(said?' ':'')+t).trim();showWords('');});
+ dict.onNotice(code=>{const st=document.getElementById('micState');if(st)st.textContent=NOTICE[code]||NOTICE.upstream;});
+ dict.onState(e=>{const st=e&&e.state,reason=e&&e.reason;
+  if(st==='listening'){setMic(true,'');if(!heard)setAsk('Go ahead, I’m listening.');}
+  else if(st==='idle'){const was=listening;setAsk(ASK);
+   if(reason==='dropped'){dict=null;error='The connection dropped. What you said is kept: type to carry on, or reload to talk again.';listening=false;starting=false;keepTyping();render();return;}
+   setMic(false,reason==='limit'?'That is the maximum length for one go.':reason&&reason!=='stopped'?'Microphone stopped. Tap to try again.':'');
+   if(was&&reason==='limit')autoMake();}
+ });
+}
+sampleKnown=true;
+render();
+
+// Stands in for the artifact platform's dictation, with the same start/stop/on* shape,
+// so the page code above stays as the prototype wrote it.
+function createDictation(){
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.AudioWorkletNode||!window.WebSocket)return null;
+ const h={partial(){},final(){},state(){},notice(){}};
+ let phase='idle',ws=null,ctx=null,stream=null,node=null,limited=false,finishStop=null;
+ let interimSeg=-1,interimText='',finalSeg=-1;
+ const release=()=>{if(node)node.disconnect();if(stream)stream.getTracks().forEach(t=>t.stop());if(ctx)ctx.close().catch(()=>{});node=stream=ctx=null;};
+ const idle=reason=>{if(phase==='idle')return;phase='idle';release();if(ws&&ws.readyState<2)ws.close();ws=null;
+  const f=finishStop;finishStop=null;if(f)f();h.state({state:'idle',reason});};
+ const onMessage=(m,ready)=>{
+  if(m.type==='ready'){node.port.onmessage=e=>{if(ws&&ws.readyState===1&&phase==='listening')ws.send(e.data);};phase='listening';h.state({state:'listening'});ready();}
+  else if(m.type==='interim'){if(m.seg>finalSeg){interimSeg=m.seg;interimText=m.text;h.partial(m.text);}}
+  else if(m.type==='final'){finalSeg=m.seg;h.final(m.text);if(interimSeg>m.seg)h.partial(interimText);else interimText='';}
+  else if(m.type==='error'){if(m.code==='limit')limited=true;else h.notice(m.code);}
+  else if(m.type==='done'){idle(limited?'limit':'stopped');}
+ };
+ return {
+  onPartial(f){h.partial=f;},onFinal(f){h.final=f;},onState(f){h.state=f;},onNotice(f){h.notice=f;},
+  async start(){
+   phase='starting';limited=false;interimSeg=-1;interimText='';finalSeg=-1;
+   try{stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}});}
+   catch(err){phase='idle';throw {code:err&&err.name==='NotAllowedError'?'not_granted':'failed'};}
+   if(phase!=='starting'){release();throw {code:'stopped'};}
+   try{
+    ctx=new AudioContext();
+    await ctx.audioWorklet.addModule('capture-worklet.js');
+    node=new AudioWorkletNode(ctx,'capture');
+    ctx.createMediaStreamSource(stream).connect(node);
+   }catch(err){phase='idle';release();throw {code:'failed'};}
+   if(phase!=='starting'){release();throw {code:'stopped'};}
+   await new Promise((resolve,reject)=>{
+    ws=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/listen');
+    ws.onopen=()=>ws.send(JSON.stringify({type:'start'}));
+    ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch(err){return;}onMessage(m,resolve);};
+    ws.onclose=()=>{if(phase==='starting'){phase='idle';release();reject({code:'failed'});}else if(phase==='idle')reject({code:'stopped'});else idle('dropped');};
+   });
+  },
+  stop(){
+   if(phase==='starting'){phase='idle';release();if(ws)ws.close();ws=null;return Promise.resolve();}
+   if(phase!=='listening')return Promise.resolve();
+   phase='stopping';release();
+   return new Promise(resolve=>{finishStop=resolve;ws.send(JSON.stringify({type:'stop'}));});
+  }
+ };
+}
+}
+</script>
+</body>
+</html>

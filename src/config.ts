@@ -1,0 +1,48 @@
+export type Config = {
+  port: number;
+  infercomApiKey: string;
+  infercomBaseUrl: string;
+  transcriptionModel: string;
+  infercomTimeoutMs: number;
+  vadThreshold: number;
+  pauseMs: number;
+  maxSegmentMs: number;
+  interimMs: number;
+  maxSessionMs: number;
+};
+
+export const defaults: Config = {
+  port: 3000,
+  infercomApiKey: '',
+  infercomBaseUrl: 'https://api.infercom.ai/v1',
+  transcriptionModel: 'Whisper-Large-v3',
+  infercomTimeoutMs: 15_000,
+  vadThreshold: 0.02,
+  pauseMs: 600,
+  maxSegmentMs: 8000,
+  interimMs: 1000,
+  maxSessionMs: 60_000,
+};
+
+function number(env: NodeJS.ProcessEnv, name: string, fallback: number): number {
+  const raw = env[name];
+  if (raw === undefined || raw === '') return fallback;
+  const value = Number(raw);
+  if (!Number.isFinite(value)) throw new Error(`${name} must be a number, got "${raw}"`);
+  return value;
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  return {
+    port: number(env, 'PORT', defaults.port),
+    infercomApiKey: env.INFERCOM_API_KEY ?? '',
+    infercomBaseUrl: env.INFERCOM_BASE_URL || defaults.infercomBaseUrl,
+    transcriptionModel: env.INFERCOM_TRANSCRIPTION_MODEL || defaults.transcriptionModel,
+    infercomTimeoutMs: number(env, 'INFERCOM_TIMEOUT_MS', defaults.infercomTimeoutMs),
+    vadThreshold: number(env, 'VAD_THRESHOLD', defaults.vadThreshold),
+    pauseMs: number(env, 'PAUSE_MS', defaults.pauseMs),
+    maxSegmentMs: number(env, 'MAX_SEGMENT_MS', defaults.maxSegmentMs),
+    interimMs: number(env, 'INTERIM_MS', defaults.interimMs),
+    maxSessionMs: number(env, 'MAX_SESSION_MS', defaults.maxSessionMs),
+  };
+}
