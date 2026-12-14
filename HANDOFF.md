@@ -49,12 +49,18 @@ Written on 14 December 2026, at the end of the claude.ai conversation where this
 - **API reference** (https://docs.infercom.ai/en/api-reference/overview). It lists `/v1/chat/completions`, `/v1/messages`, `/v1/responses`, `/v1/embeddings`, `/v1/audio/transcriptions`, `/v1/audio/translations` and `/v1/models`. The reference page does not give the audio format, size limits or streaming details.
 - **Dedicated models list** (https://docs.infercom.ai/en/dedicated/models). It names `Whisper-Large-v3` (Stable), `gemma-4-31B-it` (Stable) and `qwen3-tts` (Preview).
 - **Not a live audio stream.** SambaNova's version of the same audio API takes an uploaded file of up to 25 MB, with an optional `stream` flag that streams the text back. It does not accept a live stream of audio. That is why the server cuts audio into clips at pauses.
-- **Still to confirm with Infercom before building:**
-  - whether Whisper is on pay-per-token or only on dedicated capacity;
-  - the exact model IDs from `/v1/models`;
-  - the accepted audio formats and the limits;
-  - what the `stream` flag does on transcription;
-  - whether Gemma supports a JSON output mode.
+- **Probe results (14 Dec 2026, `npm run probe`, one English clip):**
+  - Whisper is on pay-per-token: transcription works with the account's key.
+  - `/v1/models?verbose=true` lists `Whisper-Large-v3`, `gemma-4-31B-it`, `gpt-oss-120b` and `E5-Mistral-7B-Instruct` in region EU, and `MiniMax-M3.1-Flash` in region US.
+  - WAV is accepted. The clip was 8 kHz, so 16 kHz mono PCM16 is confirmed only by Infercom's docs (which list WAV, FLAC, MP3, MP4, MPEG, MPGA, M4A, Ogg and WebM, up to 25 MB) and by the first browser run.
+  - `verbose_json` returns the detected language as a full name (`"english"`), while the `language` parameter takes ISO-639-1 (`en`). The client maps names to codes before pinning.
+  - `stream=true` returns one JSON body. It does not stream.
+  - Gemma accepts `response_format: { type: "json_object" }`, and the reply parses.
+  - Rate limits, from response headers: Whisper 150 requests per window and 50,000 per day; Gemma 80 per window and 20,000 per day. The window is probably one minute; the headers do not say.
+  - Latency: a 35 s clip took about 1.1 s with detection and 0.6 s with the language set. A short Gemma JSON reply took about 1 s.
+- **Still open:**
+  - a run with a Danish clip;
+  - the length of the rate-limit window, and whether the limits can be raised. One visitor talking with 1 s interims uses roughly 60 to 70 Whisper requests a minute, so the account limit, not the concurrency setting, caps live sessions at two or three.
 
 ## What we know about the gateway directory
 

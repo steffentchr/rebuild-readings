@@ -68,6 +68,11 @@ function generatedWav(seconds = 2, rate = 16000) {
   return buf;
 }
 
+function wavFormat(wav: Buffer) {
+  if (wav.toString('ascii', 0, 4) !== 'RIFF' || wav.toString('ascii', 8, 12) !== 'WAVE') return 'not a RIFF WAV';
+  return `${wav.readUInt32LE(24)} Hz, ${wav.readUInt16LE(22)} channel(s), ${wav.readUInt16LE(34)}-bit`;
+}
+
 async function models() {
   heading('GET /models?verbose=true');
   try {
@@ -118,7 +123,7 @@ async function transcribe(model: string, wav: Buffer) {
       'Whisper on pay-per-token for this key',
       res.ok ? `yes: transcription succeeded (${ms} ms)` : `no or unclear: status ${res.status}`,
     );
-    answer('16 kHz mono PCM16 WAV accepted', res.ok ? 'yes' : `no: status ${res.status}`);
+    answer(`WAV accepted (${wavFormat(wav)})`, res.ok ? 'yes' : `no: status ${res.status}`);
     answer('Detected language in response', detected ? `yes (${detected})` : 'no');
     answer('Rate limits', `headers seen: ${rateLimitHeaders(res)}. Size limit is not probed.`);
   } catch (err) {
@@ -204,7 +209,7 @@ async function chat(model: string) {
 
 const wav = wavPath ? await readFile(wavPath) : generatedWav();
 console.log(`Base URL: ${base}`);
-console.log(`Audio: ${wavPath ?? 'generated 2 s tone (format check only)'}, ${wav.length} bytes`);
+console.log(`Audio: ${wavPath ?? 'generated 2 s tone (format check only)'}, ${wav.length} bytes, ${wavFormat(wav)}`);
 
 const ids = await models();
 const whisper = process.env.INFERCOM_TRANSCRIPTION_MODEL ?? ids.whisper ?? 'Whisper-Large-v3';

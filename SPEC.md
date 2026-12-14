@@ -262,12 +262,15 @@ server → client
 
 ## Further Notes
 
-- Infercom details still to confirm before building:
-  - whether Whisper Large v3 is available on the pay-per-token API or only on dedicated capacity;
-  - the exact model IDs returned by `/v1/models`;
-  - the accepted audio formats, size limit and rate limits for transcription;
-  - whether Whisper's response includes the detected language, and whether a language can be passed in;
-  - whether Gemma's JSON output mode is supported.
+- The Infercom probe has answered most open questions. `HANDOFF.md` records the results. In short:
+  - Whisper is on pay-per-token.
+  - The model IDs are `Whisper-Large-v3` and `gemma-4-31B-it`, both in region EU.
+  - WAV up to 25 MB is accepted.
+  - The detected language comes back as a full name and is mapped to ISO-639-1 before pinning.
+  - `stream` does not stream.
+  - Gemma's JSON mode works.
+
+  Still open: a Danish run, and the rate limits. Whisper allows 150 requests and Gemma 80 per window, probably a minute. That caps live sessions at two or three before the concurrency setting does.
 
   Infercom's pricing page lists Whisper Large v3 at €0.11 per million input tokens, and gpt-oss-120b and Gemma 4 31B as EU sovereign models.
 - Interim transcription sends the open segment's audio more than once. If the cost or Infercom's rate limits become a problem, the first lever is a longer interim interval. The second is to drop interims and show only finals per pause.
