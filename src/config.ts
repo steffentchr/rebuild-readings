@@ -12,7 +12,8 @@ export type Config = {
   maxSegmentMs: number;
   interimMs: number;
   maxSessionMs: number;
-  allowedOrigin: string;
+  allowedOrigins: string[];
+  startTimeoutMs: number;
   maxSessions: number;
   readingsPerMinute: number;
 };
@@ -31,7 +32,8 @@ export const defaults: Config = {
   maxSegmentMs: 8000,
   interimMs: 2000,
   maxSessionMs: 60_000,
-  allowedOrigin: '',
+  allowedOrigins: [],
+  startTimeoutMs: 10_000,
   maxSessions: 4,
   readingsPerMinute: 5,
 };
@@ -59,7 +61,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     maxSegmentMs: number(env, 'MAX_SEGMENT_MS', defaults.maxSegmentMs),
     interimMs: number(env, 'INTERIM_MS', defaults.interimMs),
     maxSessionMs: number(env, 'MAX_SESSION_MS', defaults.maxSessionMs),
-    allowedOrigin: env.ALLOWED_ORIGIN ?? defaults.allowedOrigin,
+    allowedOrigins: (env.ALLOWED_ORIGIN ?? '').split(',').map((o) => o.trim().replace(/\/+$/, '')).filter(Boolean),
+    startTimeoutMs: number(env, 'START_TIMEOUT_MS', defaults.startTimeoutMs),
     maxSessions: number(env, 'MAX_SESSIONS', defaults.maxSessions),
     readingsPerMinute: number(env, 'READINGS_PER_MINUTE', defaults.readingsPerMinute),
   };

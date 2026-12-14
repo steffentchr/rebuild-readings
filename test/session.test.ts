@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import WebSocket from 'ws';
 import { FakeInfercom, assertOrdered, fail, openSession, sleep, startServer, silence, tone } from './helpers.ts';
 
@@ -238,7 +239,7 @@ test('a connection from a foreign origin is refused', async (t) => {
 });
 
 test('a configured origin is the only one accepted', async (t) => {
-  const server = await startServer(new FakeInfercom(), { allowedOrigin: 'https://readings.example' });
+  const server = await startServer(new FakeInfercom(), { allowedOrigins: ['https://readings.example'] });
   t.after(server.close);
 
   const session = await openSession(server.port, 'https://readings.example');
@@ -289,4 +290,38 @@ test('session logs hold counts and timings, never what was said', async (t) => {
   assert.equal(typeof end?.durationMs, 'number');
   assert.ok(lines.some((l) => JSON.parse(l).event === 'transcription' && typeof JSON.parse(l).ms === 'number'));
   for (const line of lines) assert.ok(!/alpha|bravo/.test(line), `log line leaks text: ${line}`);
+});
+
+test('a socket that never sends start does not hold a session slot', async (t) => {
+  const server = await startServer(new FakeInfercom(), { maxSessions: 1 });
+  t.after(server.close);
+
+  await openSession(server.port);
+  const talker = await openSession(server.port);
+  talker.start();
+  await talker.waitFor('ready');
+  talker.stop();
+  await talker.closed;
+});
+
+test('a socket that never sends start is closed after the start deadline', async (t) => {
+  const server = await startServer(new FakeInfercom(), { startTimeoutMs: 200 });
+  t.after(server.close);
+
+  const idle = await openSession(server.port);
+  await idle.closed;
+
+  assert.deepEqual(idle.messages, []);
+});
+
+test('the origin check uses the host Railway forwards', async (t) => {
+  const server = await startServer(new FakeInfercom());
+  t.after(server.close);
+
+  const ws = new WebSocket(`ws://127.0.0.1:${server.port}/listen`, {
+    origin: 'https://readings.example',
+    headers: { 'x-forwarded-host': 'readings.example' },
+  });
+  await once(ws, 'open');
+  ws.close();
 });

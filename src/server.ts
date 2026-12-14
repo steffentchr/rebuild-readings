@@ -40,19 +40,18 @@ async function readBody(req: http.IncomingMessage): Promise<string | null | unde
   return Buffer.concat(chunks).toString('utf8');
 }
 
-// Railway's proxy appends the address it saw to X-Forwarded-For, so the last entry is the one
-// a visitor cannot forge. Without the header the server is reached directly.
+// Railway's edge proxy passes the visitor's address as X-Real-IP and the public host as
+// X-Forwarded-Host. Without them the server is being reached directly, as in local runs.
 function visitorIp(req: http.IncomingMessage) {
-  const forwarded = String(req.headers['x-forwarded-for'] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-  return forwarded.at(-1) ?? req.socket.remoteAddress ?? '';
+  return String(req.headers['x-real-ip'] ?? '') || req.socket.remoteAddress || '';
 }
 
-function originAllowed(req: http.IncomingMessage, allowed: string) {
-  const origin = req.headers.origin;
+function originAllowed(req: http.IncomingMessage, allowed: string[]) {
+  const origin = req.headers.origin?.replace(/\/+$/, '');
   if (!origin) return false;
-  if (allowed) return allowed.split(',').map((o) => o.trim()).includes(origin);
+  if (allowed.length) return allowed.includes(origin);
   try {
-    return new URL(origin).host === req.headers.host;
+    return new URL(origin).host === (req.headers['x-forwarded-host'] ?? req.headers.host);
   } catch {
     return false;
   }
@@ -71,19 +70,23 @@ export function createServer({
 }) {
   const makeReading = createReadingService(infercom, directory);
   let sessions = 0;
-  let window = { startedAt: Date.now(), counts: new Map<string, number>() };
+  const slots = {
+    take: () => (sessions < config.maxSessions ? (sessions++, true) : false),
+    release: () => void sessions--,
+  };
+  let minute = { startedAt: Date.now(), counts: new Map<string, number>() };
 
-  const overLimit = (ip: string) => {
-    if (Date.now() - window.startedAt >= 60_000) window = { startedAt: Date.now(), counts: new Map() };
-    const count = (window.counts.get(ip) ?? 0) + 1;
-    window.counts.set(ip, count);
-    return count > config.readingsPerMinute;
+  const countReading = (ip: string) => {
+    if (Date.now() - minute.startedAt >= 60_000) minute = { startedAt: Date.now(), counts: new Map() };
+    const count = (minute.counts.get(ip) ?? 0) + 1;
+    minute.counts.set(ip, count);
+    return count;
   };
 
   const reading = async (req: http.IncomingMessage, res: http.ServerResponse) => {
-    if (overLimit(visitorIp(req))) {
+    if (countReading(visitorIp(req)) > config.readingsPerMinute) {
       log('reading', { status: 429 });
-      return json(res, 429, { error: 'rate_limited' });
+      return json(res, 429, { error: 'rate_limited', message: 'Too many readings. Try again in a minute.' });
     }
     const raw = await readBody(req);
     if (raw === undefined) return void res.destroy();
@@ -140,23 +143,12 @@ export function createServer({
       socket.destroy();
       return;
     }
-    if (!originAllowed(req, config.allowedOrigin)) {
+    if (!originAllowed(req, config.allowedOrigins)) {
       log('session_refused', { reason: 'origin' });
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       return;
     }
-    wss.handleUpgrade(req, socket, head, (ws) => {
-      if (sessions >= config.maxSessions) {
-        log('session_refused', { reason: 'busy', sessions });
-        ws.send(JSON.stringify({ type: 'error', code: 'busy', message: 'Lots of people are talking right now.' }));
-        ws.close();
-        return;
-      }
-      sessions++;
-      log('session_start', { sessions });
-      ws.on('close', () => sessions--);
-      runSession(ws, config, infercom, log);
-    });
+    wss.handleUpgrade(req, socket, head, (ws) => runSession(ws, config, infercom, log, slots));
   });
   server.on('close', () => wss.close());
   return server;

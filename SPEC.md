@@ -200,7 +200,7 @@ server → client
   - the transcription model ID;
   - the Infercom request timeout for transcription, and a longer one for readings;
   - the reading model ID;
-  - the allowed origin (the site's own origin by default);
+  - the allowed origin (by default, the site's own origin, taken from Railway's `X-Forwarded-Host`);
   - the voice-activity threshold;
   - the pause length that closes a segment (around 600 ms);
   - the minimum voiced audio that counts as speech (around 200 ms). A shorter segment, such as a click, is dropped without being sent, because Whisper invents words for near-silence;
@@ -208,7 +208,8 @@ server → client
   - the interim interval (2 s, to stay inside Infercom's rate limit; see Further Notes);
   - the maximum session length (around 60 s);
   - the maximum number of concurrent sessions (4);
-  - reading requests per IP per minute (5). The IP is the last entry of `X-Forwarded-For`, the one Railway's proxy adds.
+  - reading requests per IP per minute (5). The IP comes from `X-Real-IP`, which Railway's proxy sets;
+  - how long a connection may stay open without starting to talk (10 s). A visitor takes a session slot only when they start;
 - There is no global cap on readings or voice minutes. Per-IP limits and the concurrent session limit are the only cost controls in this version.
 - There is no Railway config file. Railway no longer lets new services use `railway.json`, and its replacement must be applied with the Railway CLI. Railpack detects Node.js 24 from `.node-version` and starts the service with `npm start`. The owner sets the variables and the health check path `/health` in the dashboard, as the README describes.
 

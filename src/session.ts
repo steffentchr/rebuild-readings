@@ -17,11 +17,13 @@ const MESSAGES: Record<string, string> = {
   timeout: 'Transcription took too long for part of what you said.',
   upstream: 'Transcription failed for part of what you said.',
   bad_audio: 'Part of the audio could not be transcribed.',
-  busy: 'Transcription is busy right now.',
+  busy: 'Lots of people are talking right now.',
   limit: 'That is the maximum length for one go.',
 };
 
-export function runSession(ws: WebSocket, config: Config, infercom: InfercomClient, log: Log) {
+export type Slots = { take(): boolean; release(): void };
+
+export function runSession(ws: WebSocket, config: Config, infercom: InfercomClient, log: Log, slots: Slots) {
   const openedAt = performance.now();
   let errors = 0;
   const segmenter = new Segmenter(config);
@@ -36,6 +38,9 @@ export function runSession(ws: WebSocket, config: Config, infercom: InfercomClie
   let started = false;
   let stopping = false;
   let limitTimer: NodeJS.Timeout | undefined;
+  let holdsSlot = false;
+  // A slot is only taken on start, so a socket that never starts must not linger either.
+  const startTimer = setTimeout(() => ws.close(), config.startTimeoutMs);
 
   const send = (message: Outgoing) => {
     if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(message));
@@ -133,6 +138,15 @@ export function runSession(ws: WebSocket, config: Config, infercom: InfercomClie
       return;
     }
     if (message.type === 'start' && !started) {
+      clearTimeout(startTimer);
+      if (!slots.take()) {
+        log('session_refused', { reason: 'busy' });
+        error('busy');
+        ws.close();
+        return;
+      }
+      holdsSlot = true;
+      log('session_start', {});
       started = true;
       limitTimer = setTimeout(() => {
         error('limit');
@@ -146,7 +160,9 @@ export function runSession(ws: WebSocket, config: Config, infercom: InfercomClie
 
   ws.on('close', () => {
     stopping = true;
+    clearTimeout(startTimer);
     clearTimeout(limitTimer);
+    if (holdsSlot) slots.release();
     log('session_end', { segments: seg, errors, durationMs: Math.round(performance.now() - openedAt) });
   });
 }

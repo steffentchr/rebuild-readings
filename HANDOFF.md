@@ -87,6 +87,6 @@ Written on 14 December 2026, at the end of the claude.ai conversation where this
 ## Constraints
 
 - **The repository is public.** Never commit the Infercom key, TwentyThree internal material, admin URLs, SQL, or customer data.
-- **Credit.** Decided later: the README carries no credit line. Steffen still has to choose a licence and get the author's sign-off on publishing their page and directory.
+- **Credit.** Steffen later decided that the README carries no credit line. Steffen still has to choose a licence and get the author's sign-off on publishing their page and directory.
 - **Writing style.** British English, short declarative sentences, factual tone.
 - **Privacy.** Store no audio and no transcripts. Logs hold counts and timings only.

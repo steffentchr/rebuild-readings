@@ -195,7 +195,7 @@ test('readings over the per-visitor limit get 429', async (t) => {
   const asVisitor = (ip: string) =>
     fetch(`${server.url}/reading`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-forwarded-for': `203.0.113.9, ${ip}` },
+      headers: { 'content-type': 'application/json', 'x-real-ip': ip },
       body: JSON.stringify({ introduction: INTRODUCTION }),
     });
 
@@ -203,7 +203,7 @@ test('readings over the per-visitor limit get 429', async (t) => {
   assert.equal((await asVisitor('198.51.100.1')).status, 200);
   const limited = await asVisitor('198.51.100.1');
   assert.equal(limited.status, 429);
-  assert.deepEqual(await limited.json(), { error: 'rate_limited' });
+  assert.equal((await limited.json()).error, 'rate_limited');
   assert.equal((await asVisitor('198.51.100.2')).status, 200);
 });
 

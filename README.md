@@ -2,7 +2,7 @@
 
 A visitor talks or types for twenty seconds about themselves. They get a short, playful reading and three to five European social platforms from the [Rebuild](https://www.rebuild.net/directory/) directory that suit them.
 
-Speech is transcribed with Whisper Large v3 and the reading is written by Gemma 4 31B, both on [Infercom](https://infercom.ai/), which runs them in Germany. No audio, transcript or introduction is stored or logged.
+Speech is transcribed with Whisper Large v3 and the reading is written by Gemma 4 31B, both on [Infercom](https://infercom.ai/), which runs them in Germany. Nothing the visitor says or types is stored or logged, and no audio is kept.
 
 `SPEC.md` is the spec, `GLOSSARY.md` the vocabulary and `docs/adr/` the decisions.
 
@@ -36,15 +36,16 @@ Everything is set through environment variables. Only `INFERCOM_API_KEY` is requ
 | `MAX_SEGMENT_MS` | `8000` | Longest segment before it is cut. |
 | `INTERIM_MS` | `2000` | How often interims are requested while the visitor talks. Lower feels livelier but uses more of Infercom's rate limit. |
 | `MAX_SESSION_MS` | `60000` | Longest a visitor can talk in one go. |
-| `ALLOWED_ORIGIN` | (the site's own origin) | Origins allowed to open the WebSocket, comma-separated, such as `https://readings.example`. |
-| `MAX_SESSIONS` | `4` | Visitors who can talk at the same time. More are told it is busy. |
-| `READINGS_PER_MINUTE` | `5` | Readings one visitor (by IP) can request per minute. More get 429. |
+| `ALLOWED_ORIGIN` | (the site's own origin) | Origins allowed to open the WebSocket, comma-separated, such as `https://readings.example`. By default the page's origin must match the host Railway forwards. |
+| `MAX_SESSIONS` | `4` | Visitors who can talk at the same time. More are told it is busy. A visitor takes a slot when they start talking. |
+| `START_TIMEOUT_MS` | `10000` | How long a connection may stay open without starting to talk. |
+| `READINGS_PER_MINUTE` | `5` | Readings one visitor can request per minute. More get 429. The visitor is identified by the `X-Real-IP` header Railway's proxy sets. |
 
-There is no global cost cap. The concurrent session limit and the per-visitor reading limit are the only cost controls. Infercom's own rate limits apply on top: about 150 transcription and 80 reading requests per window, probably a minute. One visitor talking with 2 s interims uses about 35 transcription requests a minute.
+There is no global cost cap. The concurrent session limit and the per-visitor reading limit are the only cost controls. Infercom's own rate limits apply on top: 150 transcription and 80 reading requests per window. Infercom's headers do not say how long the window is. One visitor talking with 2 s interims uses about 35 transcription requests a minute.
 
 ## Logs
 
-The service logs one JSON line per event: `session_start`, `session_end` (segments, errors, duration), `session_refused` (origin or busy), `transcription` (interim or final, latency, audio length, error code) and `reading` (status, latency, number of platforms, error code). Logs never hold audio, transcripts or introductions.
+The service logs one JSON line per event: `session_start`, `session_end` (segments, errors, duration), `session_refused` (origin or busy), `transcription` (interim or final, latency, audio length, error code) and `reading` (status, latency, number of platforms, error code). Logs never hold audio, or anything the visitor said or typed.
 
 ## Rebuild the directory
 
