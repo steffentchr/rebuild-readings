@@ -1,12 +1,14 @@
 # Rebuild Reading: live voice backend on Infercom
 
+Terms in this spec follow `GLOSSARY.md`.
+
 ## Problem Statement
 
-The Rebuild "Profiles" prototype turns a short spoken self-introduction into a playful reading and recommends European social apps from the Rebuild directory. Today it only runs as a claude.ai artifact. That has four problems:
+The Rebuild "Profiles" prototype turns a short spoken introduction into a playful reading and recommends European social platforms from the Rebuild directory. Today it only runs as a claude.ai artifact. That has four problems:
 
 - Its microphone and transcription come from the artifact platform's built-in dictation. Viewers outside the owner's organisation never get it, so the people it is meant for cannot talk to it.
 - The reading and the recommendations are written by Claude through the artifact platform. They cannot run on European infrastructure, and the prototype cannot be hosted anywhere else.
-- Its directory is a flat list of about 690 apps, each with a name, host, country, category and a one-line reason. It holds nothing about what an app does, who it is for, which languages it speaks or whether it is still running. Recommendations can only be as good as that one line.
+- Its directory is a flat list of about 690 platforms, each with a name, host, country, category and a pitch. It holds nothing about what a platform does, who it is for, which languages it speaks or whether it is still running. Recommendations can only be as good as that one line.
 - It cannot be shared as a public link that works for anyone.
 
 ## Solution
@@ -14,9 +16,9 @@ The Rebuild "Profiles" prototype turns a short spoken self-introduction into a p
 A small, self-hosted web app in a new public repository, `steffentchr/rebuild-readings`, deployed by hand to Railway.
 
 - The page looks and behaves like the original prototype: the same phone frame, mic button, examples, reading screen and recommendations screen.
-- When the visitor taps the mic, the browser streams audio to the backend over a WebSocket. The backend notices pauses and transcribes each stretch of speech with Whisper Large v3 on Infercom. It sends text back while the visitor is still talking, so their words appear on screen as they speak.
-- When the visitor stops, the backend asks Gemma 4 31B on Infercom for the reading and the app recommendations, using the same rules as the original prompt.
-- The directory becomes a merged dataset. The prototype's list is combined with the richer records in `steffentchr/gateway`'s directory (summaries, audience, features, languages, apps, status). Only European services are kept.
+- When the visitor taps the mic, the browser streams audio to the backend over a WebSocket. The backend notices pauses and transcribes each segment with Whisper Large v3 on Infercom. It sends text back while the visitor is still talking, so their words appear on screen as they speak.
+- When the visitor stops, the backend asks Gemma 4 31B on Infercom for the reading and the recommendations, using the same rules as the original prompt.
+- The directory becomes a merged dataset. The prototype's list is combined with the richer records in `steffentchr/gateway`'s directory (summaries, audience, features, languages, apps, status). Only European platforms are kept.
 - All inference runs on Infercom's EU-hosted models. The Infercom API key lives only on the server.
 
 ## User Stories
@@ -28,9 +30,9 @@ A small, self-hosted web app in a new public repository, `steffentchr/rebuild-re
 3. As a visitor, I want the browser to ask for microphone permission only when I tap the mic, so that I'm not asked before I've decided to talk.
 4. As a visitor, I want a clear "Get ready…" then "Go ahead, I'm listening" state, so that I know when to start.
 5. As a visitor, I want my words to appear on screen while I'm still talking, so that I know I'm being heard.
-6. As a visitor, I want the text of what I'm saying right now shown as provisional and then settled once I pause, so that I can see it firming up.
-7. As a visitor, I want settled text never to jump around or disappear, so that the screen feels stable.
-8. As a visitor, I want a pause in my speech to settle that phrase quickly, ideally within about a second, so that the feedback feels live.
+6. As a visitor, I want what I'm saying right now shown as an interim and then as a final once I pause, so that I can see it firming up.
+7. As a visitor, I want final text never to jump around or disappear, so that the screen feels stable.
+8. As a visitor, I want a pause in my speech to close that segment quickly, ideally within about a second, so that the feedback feels live.
 9. As a visitor, I want to talk in Danish, English or another European language and have it transcribed correctly, so that I can use my own language.
 10. As a visitor, I want to tap the mic again to stop, so that I control when I'm done.
 11. As a visitor, I want the reading to start being made as soon as I stop, so that I don't have to press another button.
@@ -45,22 +47,22 @@ A small, self-hosted web app in a new public repository, `steffentchr/rebuild-re
 17. As a visitor, I want a plain message if the connection drops while I talk, with what I said so far kept, so that I can carry on by typing or try again.
 18. As a visitor, I want a plain message if transcription is busy or fails, so that I know it isn't my fault.
 19. As a visitor, I want a plain message if the reading can't be made, with a way to try again, so that one failure doesn't end the visit.
-20. As a visitor, I want the three built-in examples to work even when the backend or Infercom is down, so that the idea can always be shown.
+20. As a visitor, I want the three examples to work even when the backend or Infercom is down, so that the idea can always be shown.
 
 ### Visitor: reading and recommendations
 
 21. As a visitor, I want a playful reading of two short paragraphs that fits on one phone screen, so that it's quick and fun to read.
 22. As a visitor, I want the reading in the language I spoke, so that it feels personal.
 23. As a visitor, I want the reading not to repeat my name or my city, so that it isn't creepy.
-24. As a visitor, I want the phrases that led to recommendations highlighted in colour, so that I can see why each app was picked.
-25. As a visitor, I want three to five recommendations, each tied to one highlighted phrase in the same colour, so that the link is obvious.
-26. As a visitor, I want each recommendation to show the app's name, its site and one or two playful sentences, so that I can decide whether to look.
-27. As a visitor, I want only European services recommended, so that the promise "swap Big Tech for a European platform" holds.
-28. As a visitor, I want apps from my own country, or ones that work anywhere, preferred over ones local to another country, so that the recommendations are usable.
-29. As a visitor, I want apps that are closed or clearly not running left out, so that I don't follow dead links.
-30. As a visitor, I want apps that support my language preferred where it matters, so that I can actually use them.
-31. As a visitor, I want each "why" line to stay true to what the app actually is, so that I'm not misled.
-32. As a visitor, I want each app's name to link to its real site in a new tab, so that I can try it.
+24. As a visitor, I want the phrases that led to recommendations highlighted in colour, so that I can see why each platform was picked.
+25. As a visitor, I want three to five recommendations, each tied to one phrase in the same colour, so that the link is obvious.
+26. As a visitor, I want each recommendation to show the platform's name, its host and a why line, so that I can decide whether to look.
+27. As a visitor, I want only European platforms recommended, so that the promise "swap Big Tech for a European platform" holds.
+28. As a visitor, I want platforms from my own country, or ones that work anywhere, preferred over ones local to another country, so that the recommendations are usable.
+29. As a visitor, I want platforms that are closed or clearly not running left out, so that I don't follow dead links.
+30. As a visitor, I want platforms that support my language preferred where it matters, so that I can actually use them.
+31. As a visitor, I want each why line to stay true to what the platform actually is, so that I'm not misled.
+32. As a visitor, I want each platform's name to link to its real site in a new tab, so that I can try it.
 33. As a visitor, I want to go back from recommendations to the reading and from the reading to the start, so that I can try again.
 
 ### Visitor: trust
@@ -88,25 +90,26 @@ A small, self-hosted web app in a new public repository, `steffentchr/rebuild-re
 
 ### Directory curator
 
-51. As a directory curator, I want every recommended app to come from the merged directory with its name spelled exactly, so that recommendations always point to real entries.
-52. As a directory curator, I want the prototype's playful one-line reasons kept where they exist, so that the original voice survives.
-53. As a directory curator, I want apps that are only in the gateway directory added when they are European, so that discovery grows.
-54. As a directory curator, I want apps that are only in the prototype list kept when they are European, so that nothing is lost in the merge.
+51. As a directory curator, I want every recommended platform to come from the merged directory with its name spelled exactly, so that recommendations always point to real platforms.
+52. As a directory curator, I want the prototype's pitches kept where they exist, so that the original voice survives.
+53. As a directory curator, I want platforms that are only in the gateway directory added when they are European, so that discovery grows.
+54. As a directory curator, I want platforms that are only in the prototype list kept when they are European, so that nothing is lost in the merge.
 
 ## Implementation Decisions
 
 ### Shape of the system
 
-- One Node.js service, written in TypeScript. It serves the static page, a WebSocket endpoint for live transcription, an HTTP endpoint for the reading, and a health endpoint, all on Railway's assigned port.
+- One Node.js 24 service, written in TypeScript and run with Node's built-in type stripping, so there is no build step. It uses `node:http` and the `ws` library. It serves the static page, a WebSocket endpoint for live transcription, an HTTP endpoint for the reading, and a health endpoint, all on Railway's assigned port.
 - The page is a port of the original artifact. Its markup, styles, examples and screen flow are kept. Only its two platform calls change: the artifact dictation is replaced by a small client that streams audio over the WebSocket, and the artifact's Claude call is replaced by a request to the reading endpoint.
+- The page stays buildless: the ported HTML with its inline script and styles, plus one plain-JavaScript AudioWorklet file, served as static files. There is no bundler and no TypeScript in the browser.
 - No database and no other storage. Sessions live in memory and disappear when the socket closes.
 
 ### Modules
 
-- **Infercom client.** The only module that talks to Infercom. It has two operations: transcribe a short audio clip into text, and generate a reading as JSON from a prompt. It holds the API key, base URL, model IDs, timeouts and retry policy. This is the single boundary that is faked in tests.
+- **Infercom client.** The only module that talks to Infercom. It is a thin adapter with two operations: transcribe a short audio clip into text and its detected language, and generate a reading as JSON from a prompt. Each operation is one HTTP call. It holds the API key, base URL, model IDs and timeouts. It does not retry. This is the single boundary that is faked in tests.
 - **Segmenter.** A pure module that takes 16 kHz mono PCM frames and decides where speech starts, where it pauses and when a segment must be cut. It emits three kinds of event: speech started, interim checkpoint (speech is still going and enough new audio has arrived since the last update) and segment closed (a pause, the maximum segment length, or the session stopping). It uses an energy-based voice activity check with a pause hang-over, and every threshold is configurable. It does no I/O.
-- **Transcription session.** One per WebSocket connection. It feeds frames to the segmenter, sends audio to the Infercom client on interim checkpoints and on segment close, keeps the ordered list of settled segments, and sends messages back to the browser. It drops interim results that arrive after a newer interim or after the segment's final result, so the screen never goes backwards. It enforces the maximum session length.
-- **Reading service.** Builds the prompt from the visitor's text and the directory, calls the Infercom client, and validates the result. It keeps only apps that exist in the directory, ties each app to exactly one highlighted phrase, caps the list at six, and removes highlights that have no app. This is the same logic as the original page's shaping step, moved to the server.
+- **Transcription session.** One per WebSocket connection. It feeds frames to the segmenter, sends audio to the Infercom client on interim checkpoints and on segment close, keeps the ordered list of finals, and sends messages back to the browser. It drops interims that arrive after a newer interim or after the segment's final, so the screen never goes backwards. It owns the retry policy for transcription and the session's language. It enforces the maximum session length.
+- **Reading service.** Builds the prompt from the introduction, the browser's language hint and the directory, calls the Infercom client, and validates the result. It keeps only platforms that exist in the directory, ties each recommendation to exactly one phrase, caps the list at six, and removes the marking from phrases that have no recommendation. This is the same logic as the original page's shaping step, moved to the server. It owns the retry policy for readings.
 - **Directory builder.** A script, run by hand, that reads the prototype's directory and the gateway directory. It merges, filters and writes one compact directory file into the repository, and prints a report.
 - **Web page.** The ported prototype plus the audio capture client. The browser captures audio with an AudioWorklet, resamples it to 16 kHz mono, and sends 16-bit PCM frames of about 100 ms each.
 
@@ -116,51 +119,94 @@ The browser sends binary messages containing PCM frames, and JSON control messag
 
 ```
 client → server (JSON)
-  { type: "start", lang?: "da" | "en" | … }   // lang is an optional hint
-  { type: "stop" }                            // flush, finalise, close
+  { type: "start" }                            // open a session
+  { type: "stop" }                             // flush, finalise, close
 client → server (binary)
   PCM16LE, 16 kHz, mono, ~100 ms per frame
 
 server → client
   { type: "ready" }                            // session open, send audio
   { type: "speech" }                           // voice detected
-  { type: "interim", seg: n, text }            // provisional text for segment n
-  { type: "final",   seg: n, text }            // settled text for segment n
-  { type: "done", text }                       // all segments joined, after stop
+  { type: "interim", seg: n, text }            // interim for segment n
+  { type: "final",   seg: n, text }            // final for segment n
+  { type: "done", text }                       // all finals joined, after stop
   { type: "error", code, message }             // code: busy | timeout | limit | upstream | bad_audio
 ```
 
-- Segment numbers only ever go up. The browser shows all final texts in order, followed by the newest interim text for the open segment.
+- Segment numbers only ever go up. The browser shows all finals in order, followed by the newest interim for the open segment.
 - The server sends `done` once every pending transcription has come back, then closes the socket.
 - The browser handles `done` the same way the original page handled the end of dictation: if there are at least 20 characters, it requests the reading straight away; otherwise it asks the visitor to say a bit more.
 
 ### Reading contract
 
-- HTTP POST with JSON `{ text }`, answered with JSON `{ paras, apps }`. `paras` is two paragraphs with highlights marked as `[[phrase]]`. Each item in `apps` has `name`, `host`, `why`, `because` (the exact highlighted phrase) and `hi` (the words in `why` to highlight). The colours for the highlights stay a browser concern, as in the original page.
-- The server validates the result before replying. A result that fails validation is retried once. After that the endpoint returns an error, and the page shows its existing "Something went wrong" message.
+- HTTP POST with JSON `{ introduction, lang }`. `lang` is the browser's language setting, sent as a weak hint about the visitor's country and language. The response is JSON `{ paras, platforms }`.
+- `paras` is two paragraphs with phrases marked as `[[phrase]]`.
+- Each item in `platforms` is a recommendation with `name`, `host`, `url`, `why`, `phrase` and `echo`:
+  - `url` is the platform's full URL from the directory, falling back to `https://<host>`;
+  - `why` is the why line;
+  - `phrase` is the exact phrase in the reading;
+  - `echo` is the words in `why` to highlight.
+- The page shows the host as text and links it to `url`. The colours stay a browser concern, as in the original page.
+- The server validates the result before replying. The reading service retries a result that fails validation once. After that the endpoint returns an error, and the page shows its existing "Something went wrong" message.
 
 ### Infercom
 
-- Transcription uses Infercom's OpenAI-compatible audio transcriptions endpoint with Whisper Large v3. Infercom's public model list gives the ID as `Whisper-Large-v3`; it must be confirmed against `/v1/models` before use. Each interim checkpoint and each closed segment is sent as a short WAV clip. When the visitor's language is unknown, Whisper detects it.
-- Interim checkpoints transcribe the open segment from its start up to the newest audio, so each interim replaces the one before. This keeps interim text close to what the final will say, at the price of sending some audio more than once. The interim rate is configurable so the cost can be tuned.
+- Transcription uses Infercom's OpenAI-compatible audio transcriptions endpoint with Whisper Large v3. Infercom's public model list gives the ID as `Whisper-Large-v3`; it must be confirmed against `/v1/models` before use. Each interim checkpoint and each closed segment is sent as a short WAV clip.
+- Language: Whisper detects the language on every clip until the session's first final. The language detected for that final is then pinned and sent with every later clip in the session. The browser's language setting is never sent to Whisper. A Dane with an English browser must still be transcribed as Danish. This depends on Whisper's response including the detected language, which the probe confirms.
+- Interim checkpoints transcribe the open segment from its start up to the newest audio, so each interim replaces the one before. This keeps interims close to what the final will say, at the price of sending some audio more than once. The interim rate is configurable so the cost can be tuned. See ADR 0001.
 - Readings use Gemma 4 31B through the OpenAI-compatible chat completions endpoint, asking for JSON output. Infercom's model list gives the ID as `gemma-4-31B-it`; it must be confirmed against `/v1/models` before use. Gemma 4 31B is listed among Infercom's EU sovereign models. Models that Infercom runs outside the EU, such as MiniMax M3.1 Flash, must not be configured.
-- The prompt keeps every rule from the original prototype: second person; two short paragraphs of 45 to 80 words; warm and light; no name or city; the speaker's language; one highlighted phrase per app; only directory apps, spelled exactly; three to five apps; prefer the speaker's country or apps that work anywhere; playful "why" lines with no claims beyond the directory entry. It adds two rules: skip apps whose status is closed, and prefer apps that list the speaker's language.
-- Calls to Infercom have timeouts. A failed transcription is retried once; if it fails again, the segment is reported as an error and the session carries on.
+- The prompt keeps every rule from the original prototype, worded for the visitor rather than "the speaker":
+  - second person;
+  - two short paragraphs of 45 to 80 words;
+  - warm and light;
+  - no name or city;
+  - the visitor's language;
+  - one phrase per recommendation;
+  - only directory platforms, spelled exactly;
+  - three to five recommendations;
+  - prefer the visitor's country or platforms that work anywhere;
+  - playful why lines with no claims beyond the directory entry.
+
+  It adds three rules: skip platforms whose status is closed; prefer platforms that list the visitor's language; and treat the browser's language as a weak hint where the introduction says nothing about place or language. There is no IP geolocation.
+- Calls to Infercom have timeouts. Retries live above the client:
+  - The transcription session retries a failed transcription once. If it fails again, the segment is reported as an error and the session carries on.
+  - The reading service retries a failed or invalid reading once.
 
 ### Directory
 
 - The gateway directory (`steffentchr/gateway`, `data/directory.json`, generated 2026-12-13) has 709 platforms. 697 are marked as tier `european` and 12 as `global` (Facebook, Instagram, LinkedIn, X, Threads, TikTok, YouTube, Reddit, Bluesky and others). 635 have an enriched card with a summary, audience, features, languages, web and app availability, a sign-up URL, a status (active, beta, unclear or closed) and whether the platform is social.
-- The prototype list has 691 apps. 686 of them match a gateway entry by host or name, 5 are only in the prototype list, and 14 gateway entries are not in the prototype list.
-- Merging: entries are matched by normalised host first, then by name. The merged entry keeps the prototype's playful one-line reason where there is one, and takes everything else from the gateway card.
-- The European filter keeps an entry only if both of these hold: the gateway tier is `european` (or, for prototype-only entries, there is no gateway entry saying otherwise), and the country is a European country. This drops the `global` tier and any entry whose country is outside Europe. Entries whose country is unknown or missing are kept only if their tier is `european`, and they are listed in the report for review. Entries listing more than one country, such as "Norway, Ukraine", count as European if any of the countries is European.
-- Entries with status `closed` are dropped. Entries with status `unclear` are kept and marked, so the prompt can weigh them lower.
-- The written file is compact, one record per app. It holds the fields the prompt and the page need: name, host, country, category, the one-line reason, a short summary, audience, languages, status, and whether there is a web, iOS or Android app. Full crawl pages are not copied.
-- The whole compact directory goes into every reading prompt. At about 700 entries it fits comfortably in Gemma's 128K context. No pre-filtering or embedding search is planned for this version.
+- The prototype list has 691 platforms. 686 of them match a gateway platform by host or name, 5 are only in the prototype list, and 14 gateway platforms are not in the prototype list.
+- **Identity.** A platform is identified by its name, which is unique in both sources. Hosts are not unique: MYCY and Nested both list `linkedin.com`, and Bump and Sugar both list `get.amo.co`.
+- **Matching.**
+  - Platforms are matched by normalised host when that host belongs to exactly one platform in each source.
+  - Otherwise they are matched by name.
+  - Shared hosts are listed in the report.
+- **Merging.** The merged platform keeps the prototype's pitch where there is one. The gateway wins on every other field, including name, country and URL. When the two sources disagree on country, the disagreement is listed in the report.
+- **European filter.** A platform is kept only if both of these hold:
+  - its gateway tier is `european` (or, for prototype-only platforms, no gateway entry says otherwise);
+  - its country is European.
+
+  European means an explicit allow-list of countries: the EU and EEA states, the United Kingdom, Switzerland and the other geographic-European states, including Ukraine, Georgia, Serbia and Moldova. Russia and Belarus are excluded. This drops the `global` tier and any platform whose country is outside the list. Platforms whose country is unknown or missing are kept only if their tier is `european`, and they are listed in the report for review. A platform listing more than one country, such as "Norway, Ukraine", counts as European if any of its countries is on the list.
+- **Status.** Platforms with status `closed` are dropped. Platforms with status `unclear` are kept and marked, so the prompt can weigh them lower. Platforms the gateway marks as not social are kept and can be recommended.
+- **Output.** The written file is compact, one record per platform. It holds the fields the prompt and the page need: name, host, URL, country, category, pitch, a short summary, audience, languages, status, and whether there is a web, iOS or Android app. Full crawl pages are not copied.
+- **The prompt.** Each platform appears as one line holding name, country, category, pitch, languages, status, and the summary trimmed to about 20 words. The whole directory goes into every reading prompt. A test fails if the prompt built from the committed directory grows past about 35,000 tokens. No pre-filtering or embedding search is planned for this version.
 
 ### Configuration (Railway environment variables)
 
 - Required: the Infercom API key.
-- Optional, with defaults: the Infercom base URL; the transcription model ID; the reading model ID; the allowed origin; the voice-activity threshold; the pause length that closes a segment (around 600 ms); the maximum segment length (around 8 s); the interim interval (around 1 s); the maximum session length (around 60 s); the maximum number of concurrent sessions; and reading requests per IP per minute.
+- Optional, with defaults:
+  - the Infercom base URL;
+  - the transcription model ID;
+  - the reading model ID;
+  - the allowed origin;
+  - the voice-activity threshold;
+  - the pause length that closes a segment (around 600 ms);
+  - the maximum segment length (around 8 s);
+  - the interim interval (around 1 s);
+  - the maximum session length (around 60 s);
+  - the maximum number of concurrent sessions;
+  - reading requests per IP per minute.
+- There is no global cap on readings or voice minutes. Per-IP limits and the concurrent session limit are the only cost controls in this version.
 - The repository includes a Railway config file, so a new Railway service from the repository needs nothing beyond the environment variables.
 
 ### Privacy and safety
@@ -168,32 +214,38 @@ server → client
 - Audio is held in memory only for as long as a segment needs it, and is never written to disk.
 - Transcripts are not logged. Logs record counts, durations, latencies and error codes.
 - The page states plainly that speech is transcribed by an EU-hosted service and not stored.
-- What the visitor said is placed in the prompt inside a clearly marked block and labelled as data, not instructions, as in the original prompt.
+- The introduction is placed in the prompt inside a clearly marked block and labelled as data, not instructions, as in the original prompt.
 
 ## Testing Decisions
 
-- A good test drives the system from the outside, the way the browser or Railway would. It checks only what comes back, never internal state. Tests do not care how the segmenter's thresholds are applied or how the prompt is worded. They care which messages and readings come out for given audio, text and Infercom responses.
+- A good test drives the system from the outside, the way the browser or Railway would. It checks only what comes back, never internal state. Tests do not care how the segmenter's thresholds are applied or how the prompt is worded. They care which messages and readings come out for given audio, introductions and Infercom responses.
 - **Seam 1: the WebSocket session.** Tests start the real server in-process with a fake Infercom client, open a real WebSocket, send `start`, stream generated PCM (stretches of tone or noise for speech and silence for pauses), send `stop`, and check the message sequence. Cases:
-  - speech, pause, speech produces interim and final messages for segments 0 and 1, then `done` with both texts joined in order;
-  - a long unbroken utterance is cut at the maximum segment length;
-  - interim results that arrive late, or out of order, are never sent after a newer interim or the final for the same segment;
+  - speech, pause, speech produces interims and finals for segments 0 and 1, then `done` with both finals joined in order;
+  - a long unbroken stretch of speech is cut at the maximum segment length;
+  - interims that arrive late, or out of order, are never sent after a newer interim or the final for the same segment;
   - a failed transcription is retried once, then produces an `error` while the session continues;
+  - after the first final, later clips are sent with the language detected for that final;
   - the maximum session length ends the session with `limit`;
   - a connection from a foreign origin is refused;
   - going over the concurrent session limit returns `busy`;
   - stopping in silence produces `done` with empty text.
-- **Seam 2: the reading endpoint.** Tests post text to the real HTTP endpoint with a fake Infercom client that returns prepared JSON, and check the response. Cases:
-  - a valid result passes through with apps matched to directory hosts;
-  - an app that isn't in the directory is dropped;
-  - a highlight with no app loses its marking;
-  - two apps on one phrase keep only the first;
-  - more than six apps are capped;
+- **Seam 2: the reading endpoint.** Tests post an introduction to the real HTTP endpoint with a fake Infercom client that returns prepared JSON, and check the response. Cases:
+  - a valid result passes through with recommendations matched to directory platforms, carrying their host and URL;
+  - a platform that isn't in the directory is dropped;
+  - a phrase with no recommendation loses its marking;
+  - two recommendations on one phrase keep only the first;
+  - more than six recommendations are capped;
   - malformed JSON is retried once, then returns an error;
-  - an empty or too-short text is rejected;
+  - an empty or too-short introduction is rejected;
   - the rate limit returns 429.
-- The fake Infercom client sits behind the Infercom client module, the one boundary to the outside. Nothing else is mocked.
-- **Directory builder.** One test runs the builder on small fixture copies of both source files. It checks that global-tier, non-European and closed entries are dropped; that a matched entry keeps the prototype's reason and gains the gateway card; and that unknown-country entries show up in the report.
-- **No prior art.** This is a new repository, so there are no existing tests to follow. Tests use Node's built-in test runner, or Vitest, plus a WebSocket client library, and run in CI on every push.
+- The fake replaces the whole Infercom client module, the one boundary to the outside. Retries live above it, so the seam tests see them. Nothing else is mocked.
+- **Directory builder.** One test runs the builder on small fixture copies of both source files. It checks:
+  - that global-tier, non-European and closed platforms are dropped;
+  - that a matched platform keeps the prototype's pitch and gains the gateway fields;
+  - that two platforms sharing a host are matched by name, not merged;
+  - that a country disagreement and an unknown country both show up in the report.
+- **Prompt size.** One test builds the prompt from the committed directory and checks it stays within the token budget.
+- **No prior art.** This is a new repository, so there are no existing tests to follow. Tests use Node's built-in test runner (`node:test`) plus the `ws` client, and run in CI on every push. CI also type-checks the server code.
 - **Manual check before each deploy.** One real run against Infercom from the browser, in Danish and in English, to confirm latency and quality. This is not automated, because it needs the real key and a real microphone.
 
 ## Out of Scope
@@ -206,6 +258,7 @@ server → client
 - Editing the directory by hand in this repository. It is rebuilt from its two sources.
 - Setting up the Railway project, domain and environment variables. The owner does this by hand from the repository.
 - Choosing a licence and getting the original author's sign-off on publishing their page and directory publicly.
+- IP geolocation, and a global cost cap.
 
 ## Further Notes
 
@@ -213,6 +266,7 @@ server → client
   - whether Whisper Large v3 is available on the pay-per-token API or only on dedicated capacity;
   - the exact model IDs returned by `/v1/models`;
   - the accepted audio formats, size limit and rate limits for transcription;
+  - whether Whisper's response includes the detected language, and whether a language can be passed in;
   - whether Gemma's JSON output mode is supported.
 
   Infercom's pricing page lists Whisper Large v3 at €0.11 per million input tokens, and gpt-oss-120b and Gemma 4 31B as EU sovereign models.

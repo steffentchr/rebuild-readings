@@ -1,0 +1,3 @@
+# Transcribe pause-cut clips, not a live stream
+
+All inference must run on EU-hosted models. Infercom's Whisper Large v3 takes an uploaded audio file and has no live audio stream. So the server cuts the visitor's audio into segments at pauses and sends each one as a short WAV clip. To show words while the visitor is still talking, each interim re-sends the open segment from its start, so the same audio is paid for more than once. If cost or rate limits bite, the first lever is a longer interim interval and the second is to drop interims and send finals only. A streaming speech-to-text provider would remove the re-sending, but none was available inside the EU-only constraint.
