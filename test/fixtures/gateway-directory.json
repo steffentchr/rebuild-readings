@@ -1,0 +1,22 @@
+{
+  "generated": "2026-12-13",
+  "sources": ["fixture"],
+  "platforms": [
+    { "id": "komoot", "name": "komoot", "url": "https://www.komoot.com/", "country": "Germany", "categories": ["Outdoor routes"], "tier": "european", "source": "rebuild",
+      "card": { "summary": "Route planning for hiking and cycling.", "audience": "Hikers and cyclists", "features": [], "languages": ["de", "en"], "apps": { "web": true, "ios": true, "android": true }, "signup_url": null, "status": "active", "is_social": true }, "pages": {} },
+    { "id": "linkedin", "name": "LinkedIn", "url": "https://www.linkedin.com/", "country": "United States", "categories": ["Professional network"], "tier": "global", "source": "curated", "pages": {} },
+    { "id": "mycy", "name": "MYCY", "url": "https://www.linkedin.com/company/mycy/", "country": "Denmark", "categories": ["Careers"], "tier": "european", "source": "rebuild", "pages": {} },
+    { "id": "nested", "name": "Nested", "url": "https://linkedin.com/company/nested", "country": "Denmark", "categories": ["Housing"], "tier": "european", "source": "rebuild",
+      "card": { "summary": "Flat-hunting groups.", "audience": "Renters", "features": [], "languages": ["da"], "apps": { "web": true, "ios": false, "android": false }, "signup_url": null, "status": "beta", "is_social": true }, "pages": {} },
+    { "id": "oldie", "name": "Oldie", "url": "https://oldie.eu/", "country": "France", "categories": ["Social"], "tier": "european", "source": "rebuild",
+      "card": { "summary": "A closed network.", "audience": "Nobody now", "features": [], "languages": ["fr"], "apps": { "web": true, "ios": null, "android": null }, "signup_url": null, "status": "closed", "is_social": true }, "pages": {} },
+    { "id": "disagree", "name": "Disagree", "url": "https://disagree.io/", "country": "United States", "categories": ["Social"], "tier": "european", "source": "rebuild", "pages": {} },
+    { "id": "birda", "name": "Birda", "url": "https://birda.org/", "country": "United Kingdom", "categories": ["Nature"], "tier": "european", "source": "rebuild",
+      "card": { "summary": "Log the birds you see and share sightings with other birders across Europe and beyond, with challenges and a friendly community feed.", "audience": "Birdwatchers", "features": [], "languages": ["en"], "apps": { "web": false, "ios": true, "android": true }, "signup_url": null, "status": "active", "is_social": true }, "pages": {} },
+    { "id": "tangled", "name": "Tangled", "url": "https://tangled.org/", "country": "Finland", "categories": ["Code"], "tier": "european", "source": "rebuild", "pages": {} },
+    { "id": "tangled-2", "name": "tangled", "url": "https://tangled.org/", "country": "Netherlands", "categories": ["Code"], "tier": "european", "source": "rebuild", "pages": {} },
+    { "id": "hazy", "name": "Hazy", "url": "https://hazy.eu/", "country": "Norway, Ukraine", "categories": ["Social"], "tier": "european", "source": "rebuild",
+      "card": { "summary": "Might still be running.", "audience": "Unclear", "features": [], "languages": ["no"], "apps": { "web": true, "ios": null, "android": null }, "signup_url": null, "status": "unclear", "is_social": false }, "pages": {} },
+    { "id": "nourl", "name": "NoUrl", "url": null, "country": "Germany", "categories": ["Social"], "tier": "european", "source": "rebuild", "pages": {} }
+  ]
+}

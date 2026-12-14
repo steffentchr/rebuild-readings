@@ -139,7 +139,7 @@ server → client
 
 ### Reading contract
 
-- HTTP POST with JSON `{ introduction, lang }`. `lang` is the browser's language setting, sent as a weak hint about the visitor's country and language. The response is JSON `{ paras, platforms }`.
+- HTTP POST with JSON `{ introduction, lang }`. The introduction must be 20 to 4,000 characters, and the body at most 16 KB. `lang` is the browser's language setting, sent as a weak hint about the visitor's country and language. The response is JSON `{ paras, platforms }`.
 - `paras` is two paragraphs with phrases marked as `[[phrase]]`.
 - Each item in `platforms` is a recommendation with `name`, `host`, `url`, `why`, `phrase` and `echo`:
   - `url` is the platform's full URL from the directory, falling back to `https://<host>`;
@@ -177,7 +177,7 @@ server → client
 
 - The gateway directory (`steffentchr/gateway`, `data/directory.json`, generated 2026-12-13) has 709 platforms. 697 are marked as tier `european` and 12 as `global` (Facebook, Instagram, LinkedIn, X, Threads, TikTok, YouTube, Reddit, Bluesky and others). 635 have an enriched card with a summary, audience, features, languages, web and app availability, a sign-up URL, a status (active, beta, unclear or closed) and whether the platform is social.
 - The prototype list has 691 platforms. 686 of them match a gateway platform by host or name, 5 are only in the prototype list, and 14 gateway platforms are not in the prototype list.
-- **Identity.** A platform is identified by its name, which is unique in both sources. Hosts are not unique: MYCY and Nested both list `linkedin.com`, and Bump and Sugar both list `get.amo.co`.
+- **Identity.** A platform is identified by its name. The gateway lists a few platforms twice under one name, with the same host (Tangled, Lapse, Blento, Breeze, Outvise, Flashes). The builder keeps the first and lists the rest in the report. Hosts are not unique: MYCY and Nested both list `linkedin.com`, and Bump and Sugar both list `get.amo.co`.
 - **Matching.**
   - Platforms are matched by normalised host when that host belongs to exactly one platform in each source.
   - Otherwise they are matched by name.
@@ -190,7 +190,7 @@ server → client
   European means an explicit allow-list of countries: the EU and EEA states, the United Kingdom, Switzerland and the other geographic-European states, including Ukraine, Georgia, Serbia and Moldova. Russia and Belarus are excluded. This drops the `global` tier and any platform whose country is outside the list. Platforms whose country is unknown or missing are kept only if their tier is `european`, and they are listed in the report for review. A platform listing more than one country, such as "Norway, Ukraine", counts as European if any of its countries is on the list.
 - **Status.** Platforms with status `closed` are dropped. Platforms with status `unclear` are kept and marked, so the prompt can weigh them lower. Platforms the gateway marks as not social are kept and can be recommended.
 - **Output.** The written file is compact, one record per platform. It holds the fields the prompt and the page need: name, host, URL, country, category, pitch, a short summary, audience, languages, status, and whether there is a web, iOS or Android app. Full crawl pages are not copied.
-- **The prompt.** Each platform appears as one line holding name, country, category, pitch, languages, status, and the summary trimmed to about 20 words. The whole directory goes into every reading prompt. A test fails if the prompt built from the committed directory grows past about 35,000 tokens. No pre-filtering or embedding search is planned for this version.
+- **The prompt.** Each platform appears as one line holding name, country, category, pitch, languages, status (left blank when active), and the summary trimmed to 15 words. At 20 words the prompt came to about 36,600 estimated tokens, over the budget; at 15 it is about 31,600. The whole directory goes into every reading prompt. A test fails if the prompt built from the committed directory grows past about 35,000 tokens. No pre-filtering or embedding search is planned for this version.
 
 ### Configuration (Railway environment variables)
 
@@ -198,7 +198,7 @@ server → client
 - Optional, with defaults:
   - the Infercom base URL;
   - the transcription model ID;
-  - the Infercom request timeout;
+  - the Infercom request timeout for transcription, and a longer one for readings;
   - the reading model ID;
   - the allowed origin;
   - the voice-activity threshold;

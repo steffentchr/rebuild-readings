@@ -4,6 +4,7 @@ import WebSocket from 'ws';
 import { InfercomError, type InfercomClient, type Transcription } from '../src/infercom.ts';
 import { createServer } from '../src/server.ts';
 import { defaults, type Config } from '../src/config.ts';
+import type { Platform } from '../src/directory.ts';
 
 const RATE = 16000;
 const FRAME_GAP_MS = 5;
@@ -18,6 +19,16 @@ export type Call = { index: number; word: string; language?: string };
 export class FakeInfercom implements InfercomClient {
   calls: Call[] = [];
   respond: (call: Call) => Promise<Transcription> | Transcription = (call) => ({ text: call.word });
+  prompts: string[] = [];
+  readings: (string | Error)[] = [];
+
+  async generateReading(prompt: string): Promise<string> {
+    this.prompts.push(prompt);
+    const next = this.readings.shift();
+    if (next === undefined) throw new InfercomError('upstream', 'no prepared reading');
+    if (next instanceof Error) throw next;
+    return next;
+  }
 
   async transcribe(wav: Buffer, options: { language?: string } = {}): Promise<Transcription> {
     const call = { index: this.calls.length, word: wordIn(wav), language: options.language };
@@ -72,8 +83,23 @@ export const testConfig: Partial<Config> = {
   maxSessionMs: 60_000,
 };
 
-export async function startServer(infercom: InfercomClient, overrides: Partial<Config> = {}) {
-  const server = createServer({ config: { ...defaults, infercomApiKey: 'test', ...testConfig, ...overrides }, infercom });
+const platform = (name: string, host: string, url: string, pitch: string): Platform => ({
+  name, host, url, country: 'Denmark', category: 'Social', pitch, summary: '', audience: '',
+  languages: ['da', 'en'], status: 'active', apps: { web: true, ios: true, android: true },
+});
+
+export const testDirectory: Platform[] = [
+  platform('Komoot', 'komoot.com', 'https://www.komoot.com/', 'You want the best route.'),
+  platform('Birda', 'birda.org', 'https://birda.org/', 'Tell someone about the woodpecker.'),
+  platform('MYCY', 'linkedin.com', 'https://www.linkedin.com/company/mycy/', 'Careers without the humblebrags.'),
+  platform('Opiwide', 'opiwide.com', 'https://opiwide.com/', 'Polls with verified voters.'),
+  platform('Eddie', 'eddie.chat', 'https://eddie.chat/', 'Chat built on email.'),
+  platform('Familio', 'familiohq.com', 'https://familiohq.com/', 'Families meeting families.'),
+  platform('Landjord', 'landjord.com', 'https://landjord.com/', 'Wild camping in Denmark.'),
+];
+
+export async function startServer(infercom: InfercomClient, overrides: Partial<Config> = {}, directory = testDirectory) {
+  const server = createServer({ config: { ...defaults, infercomApiKey: 'test', ...testConfig, ...overrides }, infercom, directory });
   server.listen(0);
   await once(server, 'listening');
   const { port } = server.address() as AddressInfo;

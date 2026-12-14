@@ -9,7 +9,8 @@
     "start": "node src/main.ts",
     "test": "node --test --test-timeout=20000 \"test/**/*.test.ts\"",
     "typecheck": "tsc",
-    "probe": "node scripts/probe-infercom.ts"
+    "probe": "node scripts/probe-infercom.ts",
+    "build-directory": "node scripts/build-directory.ts"
   },
   "dependencies": {
     "ws": "^8.23.2"

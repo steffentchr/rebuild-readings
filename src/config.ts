@@ -3,7 +3,9 @@ export type Config = {
   infercomApiKey: string;
   infercomBaseUrl: string;
   transcriptionModel: string;
+  readingModel: string;
   infercomTimeoutMs: number;
+  readingTimeoutMs: number;
   vadThreshold: number;
   pauseMs: number;
   minSpeechMs: number;
@@ -17,7 +19,9 @@ export const defaults: Config = {
   infercomApiKey: '',
   infercomBaseUrl: 'https://api.infercom.ai/v1',
   transcriptionModel: 'Whisper-Large-v3',
+  readingModel: 'gemma-4-31B-it',
   infercomTimeoutMs: 15_000,
+  readingTimeoutMs: 45_000,
   vadThreshold: 0.02,
   pauseMs: 600,
   minSpeechMs: 200,
@@ -40,7 +44,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     infercomApiKey: env.INFERCOM_API_KEY ?? '',
     infercomBaseUrl: env.INFERCOM_BASE_URL || defaults.infercomBaseUrl,
     transcriptionModel: env.INFERCOM_TRANSCRIPTION_MODEL || defaults.transcriptionModel,
+    readingModel: env.INFERCOM_READING_MODEL || defaults.readingModel,
     infercomTimeoutMs: number(env, 'INFERCOM_TIMEOUT_MS', defaults.infercomTimeoutMs),
+    readingTimeoutMs: number(env, 'READING_TIMEOUT_MS', defaults.readingTimeoutMs),
     vadThreshold: number(env, 'VAD_THRESHOLD', defaults.vadThreshold),
     pauseMs: number(env, 'PAUSE_MS', defaults.pauseMs),
     minSpeechMs: number(env, 'MIN_SPEECH_MS', defaults.minSpeechMs),

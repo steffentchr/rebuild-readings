@@ -7,6 +7,8 @@ export type Transcription = { text: string; language?: string };
 
 export interface InfercomClient {
   transcribe(wav: Buffer, options?: { language?: string }): Promise<Transcription>;
+  // The model's raw reply; parsing and validating it is the reading service's job, so it can retry.
+  generateReading(prompt: string): Promise<string>;
 }
 
 export type InfercomErrorCode = 'busy' | 'timeout' | 'upstream' | 'bad_audio';
@@ -39,8 +41,22 @@ export function languageCode(detected: unknown): string | undefined {
   return LANGUAGE_CODES[name];
 }
 
+async function post(url: string, init: RequestInit, timeoutMs: number, what: string): Promise<Response> {
+  let res: Response;
+  try {
+    res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+  } catch (err) {
+    const name = (err as Error).name;
+    if (name === 'TimeoutError' || name === 'AbortError') throw new InfercomError('timeout', `${what} timed out`);
+    throw new InfercomError('upstream', `${what} request failed: ${(err as Error).message}`);
+  }
+  if (res.status === 429) throw new InfercomError('busy', `${what} is rate limited`);
+  return res;
+}
+
 export function createInfercomClient(config: Config): InfercomClient {
   const base = config.infercomBaseUrl.replace(/\/$/, '');
+  const auth = { authorization: `Bearer ${config.infercomApiKey}` };
   return {
     async transcribe(wav, options = {}) {
       const form = new FormData();
@@ -48,29 +64,36 @@ export function createInfercomClient(config: Config): InfercomClient {
       form.append('file', new Blob([new Uint8Array(wav)], { type: 'audio/wav' }), 'clip.wav');
       form.append('response_format', 'verbose_json');
       if (options.language) form.append('language', options.language);
-      let res: Response;
-      try {
-        res = await fetch(`${base}/audio/transcriptions`, {
-          method: 'POST',
-          headers: { authorization: `Bearer ${config.infercomApiKey}` },
-          body: form,
-          signal: AbortSignal.timeout(config.infercomTimeoutMs),
-        });
-      } catch (err) {
-        const name = (err as Error).name;
-        if (name === 'TimeoutError' || name === 'AbortError') throw new InfercomError('timeout', 'Transcription timed out');
-        throw new InfercomError('upstream', `Transcription request failed: ${(err as Error).message}`);
-      }
+      const res = await post(`${base}/audio/transcriptions`, { method: 'POST', headers: auth, body: form }, config.infercomTimeoutMs, 'Transcription');
       if (res.status === 400 || res.status === 413 || res.status === 415) {
         throw new InfercomError('bad_audio', `Transcription rejected the audio (${res.status})`);
       }
-      if (res.status === 429) throw new InfercomError('busy', 'Transcription is rate limited');
       if (!res.ok) throw new InfercomError('upstream', `Transcription failed (${res.status})`);
       const body = (await res.json()) as { text?: unknown; language?: unknown };
       return {
         text: String(body.text ?? '').trim(),
         language: languageCode(body.language),
       };
+    },
+
+    async generateReading(prompt) {
+      const res = await post(
+        `${base}/chat/completions`,
+        {
+          method: 'POST',
+          headers: { ...auth, 'content-type': 'application/json' },
+          body: JSON.stringify({
+            model: config.readingModel,
+            messages: [{ role: 'user', content: prompt }],
+            response_format: { type: 'json_object' },
+          }),
+        },
+        config.readingTimeoutMs,
+        'Reading',
+      );
+      if (!res.ok) throw new InfercomError('upstream', `Reading failed (${res.status})`);
+      const body = (await res.json()) as { choices?: { message?: { content?: unknown } }[] };
+      return String(body.choices?.[0]?.message?.content ?? '');
     },
   };
 }
